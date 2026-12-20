@@ -15,6 +15,7 @@ import { createVoicesView } from './voices';
 import { MidiCapture } from '../../midi';
 import { midiAudioTime } from '../../../../runtime/live-midi';
 import { createMidiOutputControl } from '../../../../runtime/midi-output-control';
+import { mountStudio } from '../../../../runtime/studio-shell';
 import { LAYERS } from '../../../../runtime/routing';
 import { keyName, name, sameStep, type Cell, type Step } from '../../../../runtime/theory';
 
@@ -72,7 +73,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 const heading = (text: string, hint: string) => el('h2', {}, text, ' ', el('small', { textContent: hint }));
 const header = el('header', {},
   el('h1', { textContent: 'Pulse' }),
-  el('button', { id: 'play', textContent: 'Start' }),
+  el('button', { id: 'play', className: 'studio-transport', textContent: 'Start' }),
   el('button', { id: 'pause', textContent: 'Pause', disabled: true }),
   el('button', { id: 'record-midi', textContent: 'Record MIDI', disabled: true }),
   el('span', { id: 'midi-status', role: 'status' }),
@@ -82,18 +83,18 @@ const header = el('header', {},
   el('nav', { className: 'views' }, el('button', { id: 'view-desk', className: 'active', textContent: 'Desk' }), el('button', { id: 'view-voices', textContent: 'Voices' })),
   el('span', { id: 'status', textContent: 'stopped' }),
 );
-document.body.append(
+mountStudio(
   header,
   el('main', { id: 'desk-view' },
-    el('section', { id: 'desk', ariaLabel: 'Targets' }),
     el('section', {},
       heading('Pattern', 'click to set a note, click again to clear; the click order is the build order'),
-      el('div', { id: 'grid' }),
+      el('div', { id: 'grid', tabIndex: 0, role: 'region', ariaLabel: 'Pattern grid' }),
       el('h2', { textContent: 'Sounding' }),
-      el('div', { id: 'layers' }),
+      el('div', { id: 'layers', tabIndex: 0, role: 'region', ariaLabel: 'Sounding layers' }),
       heading('Form', "information per cycle (bits) against the music's background flow; novelty per aspect"),
       el('div', { id: 'form' }),
     ),
+    el('section', { id: 'desk', ariaLabel: 'Targets' }),
   ),
   el('section', { id: 'voices', hidden: true, ariaLabel: 'Voices' }),
 );

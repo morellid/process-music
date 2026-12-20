@@ -5,7 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tintinnabuli</title>
   </head>
-  <body>
+  <body class="theme-tintinnabuli">
+    <section class="tool-intro" id="studio-intro" aria-labelledby="intro-title">
+      <div class="intro-masthead"><a href="../">Process music</a><span>Study 02 / 02</span></div>
+      <div class="intro-spread">
+        <div class="intro-copy">
+          <p class="intro-kicker">A study in paired voices</p>
+          <h1 id="intro-title" tabindex="-1">Tintinnabuli</h1>
+          <p class="intro-deck">Compose a short piece using Arvo Pärt’s tintinnabuli technique: a stepwise melody and a second voice that answers it with notes from a single chord.</p>
+          <button type="button" class="intro-launch" id="open-studio" disabled>Open studio <span aria-hidden="true">→</span></button>
+          <p class="intro-caption">Press Start in the studio when you want to hear it.</p>
+        </div>
+        <figure class="intro-figure">
+          <div class="intro-figure-label"><span>FIG. 02</span><strong>Two voices, one rule</strong></div>
+          <svg width="384" height="186" viewBox="0 0 384 186" aria-hidden="true" focusable="false">
+            <path class="diagram-rule diagram-dash" d="M44 31H369M44 70H369M44 109H369M44 148H369"/>
+            <g><text x="4" y="36">G</text><text x="4" y="75">E</text><text x="4" y="114">D</text><text x="4" y="153">C</text></g>
+            <path class="diagram-rule" d="M92 70V148M207 70V109M322 31V70"/>
+            <path class="diagram-line" d="m92 148 115-39 115-39"/>
+            <path class="diagram-line diagram-dash" d="M92 70H207L322 31"/>
+            <g class="diagram-soft"><circle cx="92" cy="70" r="7"/><circle cx="207" cy="70" r="7"/><circle cx="322" cy="31" r="7"/></g>
+            <g class="diagram-solid"><circle cx="92" cy="148" r="7"/><circle cx="207" cy="109" r="7"/><circle cx="322" cy="70" r="7"/></g>
+            <text x="342" y="36">T</text><text x="342" y="75">M</text>
+          </svg>
+          <figcaption>Example in C major: as the melody rises C–D–E, the nearest chord note above it is E–E–G.</figcaption>
+        </figure>
+      </div>
+      <section class="intro-guide">
+        <h2>How it works</h2>
+        <ol role="list">
+          <li><strong>Pair the voices</strong><p>The melodic voice (M) steps around the key’s home note. For each note, the tintinnabuli voice (T) picks a note of the tonic chord above or below it, never the same pitch.</p></li>
+          <li><strong>Give the phrases a shape</strong><p>Phrases can grow or shrink. In a canon, pairs play the same material at different speeds and come to a common ending.</p></li>
+          <li><strong>Hear one piece, shape the next</strong><p>The score is complete before its first note. Follow it in Now playing; Next piece sets the rules for what follows. Download score MIDI saves the whole current score.</p></li>
+        </ol>
+      </section>
+    </section>
     <script type="module" src="/src/tools/tintinnabuli/ui/page.ts"></script>
   </body>
 </html>

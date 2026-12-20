@@ -1,0 +1,201 @@
+[hidden] { display: none !important; }
+
+body.theme-pulse, body.theme-tintinnabuli {
+  background: var(--bg);
+  color: var(--ink);
+  padding: clamp(0.75rem, 3vw, 2.5rem);
+}
+.theme-pulse {
+  --studio-accent: #893b2d;
+  --studio-soft: #ead4c3;
+  --studio-paper: #faf4e9;
+}
+.theme-tintinnabuli {
+  --studio-accent: #2f5c53;
+  --studio-soft: #cddcd1;
+  --studio-paper: #f3f5ec;
+}
+.tool-intro, .studio {
+  --serif: Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --panel: #fdfaf4;
+}
+.tool-intro {
+  max-width: 70rem;
+  margin: clamp(0.5rem, 2vw, 1.75rem) auto 2.5rem;
+  line-height: 1.5;
+}
+.intro-masthead, .intro-figure-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.9rem;
+  border-block: 1px solid var(--line);
+  font: 0.75rem/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.085em;
+}
+.intro-masthead a {
+  color: var(--ink);
+  text-decoration-color: var(--studio-accent);
+  text-underline-offset: 0.25em;
+}
+.intro-masthead span, .intro-caption { color: var(--muted); }
+.intro-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.87fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: center;
+  padding-block: clamp(2rem, 5.3vw, 4.65rem);
+}
+.intro-kicker {
+  margin: 0 0 0.75rem;
+  color: var(--studio-accent);
+  font: 0.76rem/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.tool-intro h1, .studio-heading h1 {
+  font: 400 clamp(2.4rem, 6.7vw, 6.75rem)/1 var(--serif);
+  letter-spacing: -0.045em;
+  text-transform: none;
+  margin: 0;
+}
+.intro-deck {
+  max-width: 33rem;
+  margin: 1.25rem 0 1.6rem;
+  font: 400 clamp(1.13rem, 2vw, 1.5rem)/1.44 var(--serif);
+}
+.intro-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  color: white;
+  background: var(--studio-accent);
+  border: 1px solid var(--studio-accent);
+  border-radius: 0.25rem;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.intro-launch:hover:not(:disabled) { background: var(--ink); color: white; }
+.intro-launch span { font-size: 1.1rem; line-height: 1; }
+.intro-caption { margin: 0.6rem 0 0; font-size: 0.79rem; }
+.intro-figure {
+  margin: 0;
+  padding: clamp(0.95rem, 3vw, 1.85rem);
+  background: var(--studio-paper);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+}
+.intro-figure-label { padding-block: 0 0.65rem; border-top: 0; }
+.intro-figure-label span { color: var(--studio-accent); }
+.intro-figure-label strong { color: var(--ink); text-align: right; }
+.intro-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 1rem 0.65rem;
+  color: var(--studio-accent);
+}
+.intro-figure svg text { fill: var(--ink); font: 14px var(--mono); }
+.diagram-rule { fill: none; stroke: var(--line); stroke-width: 1; }
+.diagram-dash { stroke-dasharray: 4 5; }
+.diagram-line { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.diagram-soft { fill: var(--studio-soft); stroke: currentColor; stroke-width: 1; }
+.diagram-solid { fill: currentColor; }
+.intro-figure figcaption { margin-top: 0.45rem; color: var(--muted); font-size: 0.8rem; }
+.intro-guide { border-top: 1px solid var(--line); padding-top: 1.15rem; }
+.intro-guide h2 {
+  margin: 0 0 0.95rem;
+  color: var(--studio-accent);
+  font: 0.75rem/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.intro-guide ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1.1rem;
+  counter-reset: step;
+}
+.intro-guide li {
+  counter-increment: step;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--panel);
+  padding: 1rem;
+}
+.intro-guide li::before {
+  content: '0' counter(step);
+  display: block;
+  margin-bottom: 0.55rem;
+  color: var(--studio-accent);
+  font: 0.75rem/1 var(--mono);
+}
+.intro-guide strong { font: 400 1.15rem/1.3 var(--serif); }
+.intro-guide li p { margin: 0.45rem 0 0; color: var(--muted); font-size: 0.86rem; }
+
+.studio { max-width: 92rem; margin-inline: auto; }
+.studio .studio-header {
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0 1rem 1rem;
+  gap: 0.65rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--studio-accent);
+  border-radius: 0.35rem;
+}
+.studio-heading {
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.studio-heading h1 { font-size: clamp(1.9rem, 4.1vw, 3.4rem); }
+.studio button, .studio select {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  max-width: 100%;
+}
+.studio button { min-height: 36px; font-size: 0.83rem; padding-inline: 0.65rem; }
+.studio button:hover:not(:disabled) { background: var(--studio-paper); color: var(--ink); border-color: var(--studio-accent); }
+.studio .studio-help { color: var(--studio-accent); font-size: 0.77rem; flex-shrink: 0; }
+.studio-header .studio-transport { border-color: var(--studio-accent); background: var(--studio-accent); color: white; font-weight: 650; }
+.studio-header .studio-transport:hover { background: var(--ink); color: white; }
+.studio input { accent-color: var(--studio-accent); min-width: 0; }
+.studio-header .volume { color: var(--muted); }
+.studio .volume input { max-width: 8rem; width: 26vw; }
+.studio-header #status, .studio-header [role='status'] { color: var(--muted); font-size: 0.77rem; }
+.studio > main > section, .studio > #voices {
+  min-width: 0;
+  padding: clamp(0.75rem, 2.2vw, 1.5rem);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+}
+.studio > main { gap: clamp(0.75rem, 2vw, 1.5rem); }
+:is(.tool-intro, .studio) :is(a, button, input, select, h1, [tabindex]):focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .intro-spread, .intro-guide ol { grid-template-columns: minmax(0, 1fr); }
+  .intro-spread { gap: 1.4rem; }
+  .intro-guide li { padding: 0.8rem; }
+  .intro-guide li::before { display: inline-block; margin: 0 0.5rem 0 0; }
+  .studio .studio-header { padding-inline: 0.75rem; }
+}
