@@ -33,6 +33,8 @@ export class Player<S extends { cycle: number }, P extends Timing, T> {
   onCycle?: (state: S, targets: T) => void;
   /** Every note as it is scheduled, in audio time (for live views). */
   onNote?: (note: ScheduledNote) => void;
+  onScheduledCycle?: (time: number, pulsesPerMinute: number) => void;
+  onTick?: () => void;
   director?: Director<S, P, T>;
   private nextCycleTime = 0;
   private clock?: Worker;
@@ -125,7 +127,9 @@ export class Player<S extends { cycle: number }, P extends Timing, T> {
     while (this.nextCycleTime < this.ctx.currentTime + lookahead + 0.2) {
       const startPulse = this.state.cycle * this.piece.cycleLength;
       const { events, state, pulsesPerMinute } = this.engine(this.state, this.piece, this.targets);
-      const pulseSec = 60 / (pulsesPerMinute ?? this.piece.pulsesPerMinute);
+      const tempo = pulsesPerMinute ?? this.piece.pulsesPerMinute;
+      this.onScheduledCycle?.(this.nextCycleTime, tempo);
+      const pulseSec = 60 / tempo;
       const cycleSec = pulseSec * this.piece.cycleLength;
       for (const e of events) {
         const note = {
@@ -145,5 +149,6 @@ export class Player<S extends { cycle: number }, P extends Timing, T> {
       this.shown.push({ time: this.nextCycleTime, state, targets: this.targets });
       this.nextCycleTime += cycleSec;
     }
+    this.onTick?.();
   }
 }

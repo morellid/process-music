@@ -19,6 +19,29 @@ Minimalist pulse music in the general aesthetic of Steve Reich's *Music for 18 M
 - **You steer.** Set the ceiling and valley of the arcs, the novelty budget in bits per change, the pace, the keys it may modulate to, which aspects may change, and slow modulation of the form's own parameters. Or draw the pattern on the grid: click order is build order. "New scenario" generates a new pattern, chords and key, and the music morphs into it.
 - **Two views.** *Desk* for the controls, *Voices* for every layer live as a scrolling piano roll.
 
+### Record a MIDI take
+
+Start Pulse, then click **Record MIDI** as it plays. **Stop & download MIDI** writes a single `pulse.mid`, with named tracks for the musical layers that played and the live tempo changes. Stopping Pulse finalizes the take without downloading it; click **Download MIDI** to save it. A pause adds no silent wall-clock gap.
+
+The export contains the performed notes (including pitch folding and the sampler's timing and velocity variation), not audio, samples, effects, or the instruments themselves. Notes beginning before Record are omitted; notes still held at the end of the take are trimmed there. Import the file into a DAW and assign your own sounds.
+
+### Play live into a MIDI instrument or Ableton Live
+
+In a browser with Web MIDI support, click **Enable MIDI output**, grant access and pick a port. Pulse sends note on/off as it plays, including its performed pitch, velocity and timing. It sends no samples, sounds, SysEx or MIDI clock. Pulse keeps playing its own audio; turn down its volume if you only want to hear your external instrument.
+
+| Pulse layer | MIDI channel |
+| --- | ---: |
+| Pulse | 1 |
+| Bass | 2 |
+| Breath | 3 |
+| Pattern | 4 |
+| Canon | 5 |
+| Doubling | 6 |
+
+On macOS, use a dedicated [IAC bus](https://help.ableton.com/hc/en-us/articles/209774225-Setting-up-a-virtual-MIDI-bus) for Pulse. In [Live's MIDI settings](https://help.ableton.com/hc/en-us/articles/209774205-Live-s-MIDI-Settings), turn on **Track** for that input. Set each instrument track's **MIDI From** to the bus and its own channel, then use **In** monitoring (or **Auto** with the track armed). Keep IAC output off in Live to avoid feedback.
+
+Use a secure page (HTTPS or localhost); timing depends on the browser and can be less precise in a throttled background tab. Pause, Stop and changing ports cancel future messages and release the notes Pulse has sent. Resume sends new attacks rather than replaying notes held when paused. After an unplug, pick the port again; a physically disconnected device cannot receive a final Note Off. If Web MIDI isn't available, recording and downloading a MIDI take still works.
+
 ## Tintinnabuli
 
 Each piece is a mechanism: a melodic **M voice** moves stepwise around a central pitch (the tonic), and a **T voice** answers every M note with a note of the tonic triad, never the unison. The rules follow Paul Hillier's description of Pärt's technique.

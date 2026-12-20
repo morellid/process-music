@@ -12,6 +12,8 @@ import { CHANGEABLE, DEFAULTS, MAX_BITS, PACES, TOP, paceName, defaultScope, dir
 import { ACCENT_SHAPES, PULSES_PER_BEAT, accentStarts, bpm, defaultPiece, defaultTargets, type Piece, type Targets } from '../../model';
 import { generateScenario } from '../../scenario';
 import { createVoicesView } from './voices';
+import { MidiCapture } from '../../midi';
+import { LiveMidi, midiAudioTime } from '../../live-midi';
 import { keyName, name, sameStep, type Cell, type Step } from '../../../../runtime/theory';
 
 // Dev: re-running this module in place would start a second player.
@@ -30,6 +32,9 @@ master.connect(ctx.destination); // our own master node: room for DSP later (D8)
 // Start on the piano alone: syncOrchestration then loads the ensemble, and keeps the piano if a sample library fails.
 const output = new EnsembleOutput(ctx, master, SOLO_PIANO);
 const player = new Player<PulseState, Piece, Targets>(ctx, output, step, initialState(piece, startSeed), piece, targets);
+const midiCapture = new MidiCapture();
+output.onScheduledNote = (note, voice, retriggerTime) => midiCapture.note(note, voice, retriggerTime);
+player.onScheduledCycle = (time, pulsesPerMinute) => midiCapture.cycle(time, bpm(pulsesPerMinute), midiAudioTime(ctx, performance.now()));
 
 // The form director (D5b), switchable: when on, it steers through the same command path as the desk.
 const formDirector: Director<PulseState, Piece, Targets> & { form: FormState; scope: FormScope; trace: { bits: number; base: number }[] } = {
@@ -64,6 +69,11 @@ const header = el('header', {},
   el('h1', { textContent: 'Pulse' }),
   el('button', { id: 'play', textContent: 'Start' }),
   el('button', { id: 'pause', textContent: 'Pause', disabled: true }),
+  el('button', { id: 'record-midi', textContent: 'Record MIDI', disabled: true }),
+  el('span', { id: 'midi-status', role: 'status' }),
+  el('button', { id: 'enable-midi-output', textContent: 'Enable MIDI output' }),
+  el('select', { id: 'midi-output', ariaLabel: 'MIDI output port', hidden: true }),
+  el('span', { id: 'midi-output-status', role: 'status' }),
   el('label', { className: 'volume' }, 'volume ', el('input', { id: 'volume', type: 'range', min: '0', max: '1', step: '0.01' })),
   el('button', { id: 'regenerate', textContent: 'New scenario', title: 'new pattern, build order, chords and key; the music morphs into it note by note' }),
   el('nav', { className: 'views' }, el('button', { id: 'view-desk', className: 'active', textContent: 'Desk' }), el('button', { id: 'view-voices', textContent: 'Voices' })),
@@ -361,6 +371,7 @@ function render(state: PulseState) {
   renderForm();
   $('pause').textContent = player.paused ? 'Resume' : 'Pause';
   ($('pause') as HTMLButtonElement).disabled = !player.playing;
+  syncMidiButton();
   $('status').textContent = player.paused ? 'paused' : player.playing
     ? `${keyName(state.key)} . cycle ${state.cycle} . pulse ${state.pulseVoices} . breath ${state.breathDepth} . ${player.decisions.length} decisions`
     : 'stopped';
@@ -381,21 +392,156 @@ async function play() {
 }
 
 function stop() {
+  suspendLiveMidi();
+  if (midiCapture.recording) finishMidiCapture();
+  midiCapture.clear();
   player.stop();
   $('play').textContent = 'Start';
   render(player.state);
 }
 
 async function pause() {
-  const paused = await player.pause();
-  render(player.state);
-  if (!paused) throw new Error('nothing is playing');
+  pausePending = true;
+  suspendLiveMidi();
+  try {
+    const paused = await player.pause();
+    render(player.state);
+    if (!paused) throw new Error('nothing is playing');
+  } finally {
+    pausePending = false;
+  }
 }
 
 async function resume() {
   await player.resume();
   render(player.state);
 }
+
+
+let midiDownload: Uint8Array<ArrayBuffer> | undefined;
+const recordMidi = $('record-midi') as HTMLButtonElement;
+const midiStatus = $('midi-status');
+
+function syncMidiButton() {
+  recordMidi.textContent = midiCapture.recording ? 'Stop & download MIDI' : midiDownload ? 'Download MIDI' : 'Record MIDI';
+  recordMidi.disabled = !midiCapture.recording && !midiDownload && (!player.playing || player.paused);
+}
+
+function finishMidiCapture() {
+  midiDownload = midiCapture.stop(ctx.currentTime, bpm(player.piece.pulsesPerMinute));
+  midiStatus.textContent = midiDownload ? 'MIDI ready' : 'No notes recorded';
+}
+
+recordMidi.onclick = () => {
+  if (midiCapture.recording) finishMidiCapture();
+  else if (!midiDownload) {
+    midiCapture.start(ctx.currentTime);
+    midiStatus.textContent = 'Recording MIDI…';
+  }
+  if (midiDownload) {
+    const url = URL.createObjectURL(new Blob([midiDownload], { type: 'audio/midi' }));
+    el('a', { href: url, download: 'pulse.mid' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    midiDownload = undefined;
+    midiStatus.textContent = 'MIDI downloaded';
+  }
+  syncMidiButton();
+};
+
+const liveMidi = new LiveMidi();
+const enableMidi = $('enable-midi-output') as HTMLButtonElement;
+const portPicker = $('midi-output') as HTMLSelectElement;
+const outputStatus = $('midi-output-status');
+let midiAccess: MIDIAccess | undefined;
+let midiPort: MIDIOutput | undefined;
+let midiPortRequest = 0;
+let pausePending = false;
+let midiWake: number | undefined;
+
+function suspendLiveMidi() {
+  window.clearTimeout(midiWake);
+  liveMidi.suspend();
+}
+
+function selectMidiPort(port: MIDIOutput | undefined, status: string) {
+  window.clearTimeout(midiWake);
+  liveMidi.select(undefined);
+  midiPort = port;
+  ++midiPortRequest;
+  portPicker.value = port?.id ?? '';
+  outputStatus.textContent = status;
+}
+
+function refreshMidiPorts() {
+  const ports: MIDIOutput[] = [];
+  midiAccess?.outputs.forEach((port) => { if (port.state === 'connected') ports.push(port); });
+  portPicker.replaceChildren(el('option', { value: '', textContent: 'Choose MIDI output' }),
+    ...ports.map((p) => el('option', { value: p.id, textContent: p.name || p.id })),
+  );
+  portPicker.disabled = ports.length === 0;
+  if (midiPort && !ports.includes(midiPort)) selectMidiPort(undefined, 'MIDI output disconnected');
+  else if (!midiPort) outputStatus.textContent = ports.length ? 'Select a port to send MIDI' : 'No MIDI outputs detected';
+  portPicker.value = midiPort?.id ?? '';
+}
+
+function pumpLiveMidi() {
+  window.clearTimeout(midiWake);
+  if (midiPort?.connection !== 'open' || !player.playing || pausePending || ctx.state !== 'running') return;
+  const now = midiAudioTime(ctx, performance.now());
+  try {
+    liveMidi.resume(now);
+    const delay = liveMidi.pump(midiCapture.scheduledNotes, now);
+    if (delay !== undefined) midiWake = window.setTimeout(pumpLiveMidi, Math.max(1, delay));
+  } catch {
+    selectMidiPort(undefined, 'MIDI output unavailable. Select a port to retry.');
+  }
+}
+player.onTick = pumpLiveMidi;
+ctx.addEventListener('statechange', () => { if (ctx.state !== 'running') suspendLiveMidi(); });
+window.addEventListener('pagehide', () => selectMidiPort(undefined, ''));
+
+enableMidi.onclick = async () => {
+  if (midiAccess) {
+    midiAccess.removeEventListener('statechange', refreshMidiPorts);
+    selectMidiPort(undefined, '');
+    midiAccess = undefined;
+    portPicker.hidden = true;
+    enableMidi.textContent = 'Enable MIDI output';
+  } else if (typeof navigator.requestMIDIAccess !== 'function') {
+    outputStatus.textContent = 'Web MIDI output is not available in this browser';
+  } else {
+    enableMidi.disabled = true;
+    try {
+      midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+      midiAccess.addEventListener('statechange', refreshMidiPorts);
+      portPicker.hidden = false;
+      refreshMidiPorts();
+      enableMidi.textContent = 'Disable MIDI output';
+    } catch {
+      outputStatus.textContent = 'MIDI access denied or unavailable';
+    } finally {
+      enableMidi.disabled = false;
+    }
+  }
+};
+portPicker.onchange = async () => {
+  const port = portPicker.value ? midiAccess?.outputs.get(portPicker.value) : undefined;
+  const name = port?.name || port?.id;
+  selectMidiPort(port, port ? 'Opening ' + name : 'Select a port to send MIDI');
+  if (!port) return;
+  const request = midiPortRequest;
+  try {
+    // Implicit open would let Chromium enqueue messages even when send() has no deadline.
+    await port.open();
+    if (request !== midiPortRequest) return;
+    if (port.state !== 'connected' || port.connection !== 'open') throw new Error('MIDI output unavailable');
+    liveMidi.select(port);
+    outputStatus.textContent = 'MIDI output: ' + name;
+    pumpLiveMidi();
+  } catch {
+    if (request === midiPortRequest) selectMidiPort(undefined, 'MIDI output unavailable. Select a port to retry.');
+  }
+};
 
 /** Master volume, 0..1, on our own master node (perceptually: squared). */
 const stored = Number(localStorage.getItem('pulse.volume'));
