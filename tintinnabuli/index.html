@@ -13,7 +13,10 @@
           <p class="intro-kicker">A study in paired voices</p>
           <h1 id="intro-title" tabindex="-1">Tintinnabuli</h1>
           <p class="intro-deck">Compose a short piece using Arvo Pärt’s tintinnabuli technique: a stepwise melody and a second voice that answers it with notes from a single chord.</p>
-          <button type="button" class="intro-launch" id="open-studio" disabled>Open studio <span aria-hidden="true">→</span></button>
+          <button type="button" class="intro-launch" id="open-studio" aria-describedby="studio-load-status">Open studio <span aria-hidden="true">→</span></button>
+          <p class="intro-caption" id="studio-load-status" role="status" hidden></p>
+          <a id="studio-reload" href="" hidden>Reload the page</a>
+          <noscript><p class="intro-caption">Enable JavaScript to open the studio.</p></noscript>
           <p class="intro-caption">Press Start in the studio when you want to hear it.</p>
         </div>
         <figure class="intro-figure">
@@ -40,6 +43,22 @@
         </ol>
       </section>
     </section>
+    <script>
+      // Make the first click observable even before the studio module has loaded.
+      const studioLaunch = document.getElementById('open-studio');
+      const studioLoadStatus = document.getElementById('studio-load-status');
+      studioLaunch.onclick = () => {
+        if (studioLaunch.dataset.openRequested) return;
+        studioLaunch.dataset.openRequested = 'true';
+        studioLoadStatus.hidden = false;
+        studioLoadStatus.textContent = 'Opening the studio…';
+        setTimeout(() => {
+          if (!studioLaunch.dataset.openRequested) return;
+          studioLoadStatus.textContent = 'The studio has not loaded yet. You can wait or reload.';
+          document.getElementById('studio-reload').hidden = false;
+        }, 8000);
+      };
+    </script>
     <script type="module" src="/src/tools/tintinnabuli/ui/page.ts"></script>
   </body>
 </html>
