@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
-import { LiveMidi, midiAudioTime, type LiveMidiPort } from './live-midi';
-import { MidiCapture, type Gate } from './midi';
+import { LiveMidi, midiAudioTime, type LiveMidiPort } from '../../runtime/live-midi';
+import { LAYERS } from '../../runtime/routing';
+import type { Gate } from '../../runtime/scheduled-gates';
+import { MidiCapture } from './midi';
 
 const gate = (time: number, end: number, layer = 'pulse', midi = 60, velocity = 70): Gate =>
   ({ time, end, layer, midi, velocity, duration: end - time });
@@ -26,7 +28,7 @@ test('projects the audio device position onto the performance clock without pass
 });
 
 test('opt-in during a cycle skips elapsed attacks and keeps already-queued future notes and channels', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort();
   const notes = [gate(0.98, 1.03), gate(1.02, 1.055, 'pattern', 61, 0), gate(1.03, 1.045, 'bass', 61, 132)];
   live.pump(notes, 1);
@@ -48,7 +50,7 @@ test('opt-in during a cycle skips elapsed attacks and keeps already-queued futur
 });
 
 test('overlapping same-pitch attacks use off before on, while a second layer has its own gate', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort();
   const notes = [gate(1.005, 1.06, 'bass'), gate(1.02, 1.04, 'bass', 60, 80), gate(1.015, 1.03, 'canon')];
   live.select(out);
@@ -60,7 +62,7 @@ test('overlapping same-pitch attacks use off before on, while a second layer has
 });
 
 test('pause releases only sent notes and cancels future sends; resume keeps remaining attacks', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort();
   const notes = [gate(1.01, 1.2, 'pattern', 60), gate(1.05, 1.09, 'bass', 32)];
   live.select(out);
@@ -79,7 +81,7 @@ test('pause releases only sent notes and cancels future sends; resume keeps rema
 });
 
 test('switches releases only on the old port and safely drops local state when it disconnects', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort(), other = mockPort();
   const notes = [gate(1.005, 1.2), gate(1.045, 1.3, 'bass', 34)];
   live.select(out);
@@ -98,7 +100,7 @@ test('switches releases only on the old port and safely drops local state when i
 });
 
 test('a later cut from another sampler layer moves a future note-off without sending it early', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort();
   const capture = new MidiCapture();
   capture.note(gate(1.015, 1.055), 'piano:60', 1.015);
@@ -113,7 +115,7 @@ test('a later cut from another sampler layer moves a future note-off without sen
 });
 
 test('capture retains retrigger history for a longer gate; after stop no old note can replay', () => {
-  const live = new LiveMidi();
+  const live = new LiveMidi(LAYERS);
   const out = mockPort();
   const capture = new MidiCapture();
   capture.note(gate(1.01, 1.8), 'piano:60', 1.01);

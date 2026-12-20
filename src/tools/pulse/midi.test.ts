@@ -1,58 +1,6 @@
 import { expect, test } from 'vitest';
+import { parseMidi } from '../../runtime/midi-test-reader';
 import { MidiCapture } from './midi';
-
-// Independent SMF reader: validates chunk lengths, deltas and explicit note-off messages.
-function parse(bytes: Uint8Array) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const text = (at: number, len: number) => new TextDecoder().decode(bytes.subarray(at, at + len));
-  expect(text(0, 4)).toBe('MThd');
-  expect(view.getUint32(4)).toBe(6);
-  const format = view.getUint16(8);
-  const count = view.getUint16(10);
-  const ppq = view.getUint16(12);
-  let i = 14;
-  function variable() {
-    let n = 0, byte: number;
-    do {
-      byte = view.getUint8(i++);
-      n = (n << 7) + (byte & 127);
-    } while (byte & 128);
-    return n;
-  }
-  const tracks = Array.from({ length: count }, () => {
-    expect(text(i, 4)).toBe('MTrk');
-    const end = i + 8 + view.getUint32(i + 4);
-    i += 8;
-    let tick = 0, name = '', ended = false;
-    const tempos: [number, number][] = [];
-    const notes: { tick: number; on: boolean; midi: number; velocity: number; channel: number }[] = [];
-    while (i < end) {
-      expect(ended).toBe(false);
-      tick += variable();
-      const status = view.getUint8(i++);
-      if (status === 0xff) {
-        const kind = view.getUint8(i++);
-        const len = variable();
-        if (kind === 3) name = text(i, len);
-        if (kind === 0x51) {
-          expect(len).toBe(3);
-          tempos.push([tick, 256 * view.getUint16(i) + view.getUint8(i + 2)]);
-        }
-        if (kind === 0x2f) ended = true;
-        i += len;
-      } else {
-        expect([0x80, 0x90]).toContain(status & 0xf0);
-        const midi = view.getUint8(i++), velocity = view.getUint8(i++);
-        notes.push({ tick, on: (status & 0xf0) === 0x90, midi, velocity, channel: status & 15 });
-      }
-    }
-    expect(ended).toBe(true);
-    expect(i).toBe(end);
-    return { name, tempos, notes, end: tick };
-  });
-  expect(i).toBe(bytes.length);
-  return { format, ppq, tracks };
-}
 
 const note = (rec: MidiCapture, time: number, duration: number, midi: number, velocity: number, layer: string,
   voice = layer + ':' + midi, cut = time) => rec.note({ time, duration, midi, velocity, layer }, voice, cut);
@@ -67,7 +15,7 @@ test('records the real interval, including previous lookahead and tempo changes,
   note(rec, 30.55, 1, 45, 50, 'bass');
   note(rec, 30.75, 0.2, 49, 88, 'bass'); // at stop is not in the take
   note(rec, 31, 0.2, 77, 78, 'canon'); // only queued, never heard in this take
-  const { format, ppq, tracks } = parse(rec.stop(30.75, 120)!);
+  const { format, ppq, tracks } = parseMidi(rec.stop(30.75, 120)!);
   expect(format).toBe(1);
   expect(ppq).toBe(960);
   expect(tracks.map((t) => t.name)).toEqual(['', 'bass', 'pulse']);
@@ -90,7 +38,7 @@ test('clips a sampler retrigger in another layer, and keeps overlapping pitches 
   note(rec, 0.25, 0.5, 60, 51, 'bass', 'piano:60');
   note(rec, 0.375, 0.375, 60, 66, 'bass', 'marimba:60');
   note(rec, 0.75, 0.25, 60, 0, 'bass', 'vibes:60');
-  const { tracks } = parse(rec.stop(1, 120)!);
+  const { tracks } = parseMidi(rec.stop(1, 120)!);
   const [, bass, pulse] = tracks;
   expect(pulse!.notes.map(({ tick }) => tick)).toEqual([0, 480]);
   const voices = bass!.notes.filter(({ on }) => on);
@@ -108,7 +56,7 @@ test('stopping an empty take yields no file; a new take can reuse lookahead unti
   expect(rec.stop(1.2, 90)).toBeUndefined();
   expect(rec.recording).toBe(false);
   rec.start(1.25);
-  expect(parse(rec.stop(1.5, 90)!).tracks[1]!.notes[0]!.tick).toBe(0);
+  expect(parseMidi(rec.stop(1.5, 90)!).tracks[1]!.notes[0]!.tick).toBe(0);
   rec.clear();
   rec.start(1.25);
   expect(rec.stop(2, 90)).toBeUndefined();
