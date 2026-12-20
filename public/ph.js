@@ -9,4 +9,8 @@ posthog.init('phc_kUZf8Ggj7ryXraxCBioaNuEjVxTu4xzPfScsRJGwN9X5', {
   person_profiles: 'never',
   disable_session_recording: true,
   disable_surveys: true,
+  // Pageviews only: no click capture (some pages are games for children).
+  autocapture: false,
+  capture_dead_clicks: false,
+  capture_heatmaps: false,
 })
