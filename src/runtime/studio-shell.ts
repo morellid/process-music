@@ -27,6 +27,11 @@ export function mountStudio(header: HTMLElement, ...views: HTMLElement[]) {
 
     open.disabled = false;
     open.onclick = () => {
+      if (open.dataset.openRequested) {
+        delete open.dataset.openRequested;
+        intro.querySelector('#studio-load-status')?.setAttribute('hidden', '');
+        intro.querySelector('#studio-reload')?.setAttribute('hidden', '');
+      }
       intro.hidden = true;
       studio.hidden = false;
       help.setAttribute('aria-expanded', 'false');
@@ -39,4 +44,5 @@ export function mountStudio(header: HTMLElement, ...views: HTMLElement[]) {
     };
   }
   document.body.append(studio);
+  if (open?.dataset.openRequested && intro) open.click();
 }
