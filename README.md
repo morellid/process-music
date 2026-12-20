@@ -19,6 +19,12 @@ Minimalist pulse music in the general aesthetic of Steve Reich's *Music for 18 M
 - **You steer.** Set the ceiling and valley of the arcs, the novelty budget in bits per change, the pace, the keys it may modulate to, which aspects may change, and slow modulation of the form's own parameters. Or draw the pattern on the grid: click order is build order. "New scenario" generates a new pattern, chords and key, and the music morphs into it.
 - **Two views.** *Desk* for the controls, *Voices* for every layer live as a scrolling piano roll.
 
+### Record a MIDI take
+
+Start Pulse, then click **Record MIDI** as it plays. **Stop & download MIDI** writes a single `pulse.mid`, with named tracks for the musical layers that played and the live tempo changes. Stopping Pulse finalizes the take without downloading it; click **Download MIDI** to save it. A pause adds no silent wall-clock gap.
+
+The export contains the performed notes (including pitch folding and the sampler's timing and velocity variation), not audio, samples, effects, or the instruments themselves. Notes beginning before Record are omitted; notes still held at the end of the take are trimmed there. Import the file into a DAW and assign your own sounds.
+
 ## Tintinnabuli
 
 Each piece is a mechanism: a melodic **M voice** moves stepwise around a central pitch (the tonic), and a **T voice** answers every M note with a note of the tonic triad, never the unison. The rules follow Paul Hillier's description of Pärt's technique.

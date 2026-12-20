@@ -28,6 +28,8 @@ export class EnsembleOutput implements Output {
   private sounding = new Map<string, (time?: number) => void>();
   private request = 0;
   routing: Routing = {};
+  /** Optional observer of the resolved note and its sampler voice/retrigger time. */
+  onScheduledNote?: (note: ScheduledNote, voice: string, retriggerTime: number) => void;
   ready: Promise<unknown>;
 
   constructor(private context: AudioContext, private destination: AudioNode, routing: Routing) {
@@ -92,10 +94,13 @@ export class EnsembleOutput implements Output {
     const jitterVelocity = Math.round((Math.random() - 0.5) * 6);
     const jitterTime = (Math.random() - 0.5) * 0.008;
     const ampRelease = INSTRUMENTS[name].release;
+    const performedVelocity = velocity + jitterVelocity;
+    const performedTime = time + jitterTime;
     const stop = this.instrument(name).inst.start({
-      note, velocity: velocity + jitterVelocity, time: time + jitterTime, duration, ...(ampRelease ? { ampRelease } : {}),
+      note, velocity: performedVelocity, time: performedTime, duration, ...(ampRelease ? { ampRelease } : {}),
     });
     this.sounding.set(key, stop);
+    this.onScheduledNote?.({ midi: note, velocity: performedVelocity, time: performedTime, duration, layer }, key, time);
   }
 
   /** Cuts sounding voices and those already scheduled for the future. */

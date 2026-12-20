@@ -12,6 +12,7 @@ import { CHANGEABLE, DEFAULTS, MAX_BITS, PACES, TOP, paceName, defaultScope, dir
 import { ACCENT_SHAPES, PULSES_PER_BEAT, accentStarts, bpm, defaultPiece, defaultTargets, type Piece, type Targets } from '../../model';
 import { generateScenario } from '../../scenario';
 import { createVoicesView } from './voices';
+import { MidiCapture } from '../../midi';
 import { keyName, name, sameStep, type Cell, type Step } from '../../../../runtime/theory';
 
 // Dev: re-running this module in place would start a second player.
@@ -30,6 +31,9 @@ master.connect(ctx.destination); // our own master node: room for DSP later (D8)
 // Start on the piano alone: syncOrchestration then loads the ensemble, and keeps the piano if a sample library fails.
 const output = new EnsembleOutput(ctx, master, SOLO_PIANO);
 const player = new Player<PulseState, Piece, Targets>(ctx, output, step, initialState(piece, startSeed), piece, targets);
+const midiCapture = new MidiCapture();
+output.onScheduledNote = (note, voice, retriggerTime) => midiCapture.note(note, voice, retriggerTime);
+player.onScheduledCycle = (time, pulsesPerMinute) => midiCapture.cycle(time, bpm(pulsesPerMinute), ctx.currentTime);
 
 // The form director (D5b), switchable: when on, it steers through the same command path as the desk.
 const formDirector: Director<PulseState, Piece, Targets> & { form: FormState; scope: FormScope; trace: { bits: number; base: number }[] } = {
@@ -64,6 +68,8 @@ const header = el('header', {},
   el('h1', { textContent: 'Pulse' }),
   el('button', { id: 'play', textContent: 'Start' }),
   el('button', { id: 'pause', textContent: 'Pause', disabled: true }),
+  el('button', { id: 'record-midi', textContent: 'Record MIDI', disabled: true }),
+  el('span', { id: 'midi-status', role: 'status' }),
   el('label', { className: 'volume' }, 'volume ', el('input', { id: 'volume', type: 'range', min: '0', max: '1', step: '0.01' })),
   el('button', { id: 'regenerate', textContent: 'New scenario', title: 'new pattern, build order, chords and key; the music morphs into it note by note' }),
   el('nav', { className: 'views' }, el('button', { id: 'view-desk', className: 'active', textContent: 'Desk' }), el('button', { id: 'view-voices', textContent: 'Voices' })),
@@ -361,6 +367,7 @@ function render(state: PulseState) {
   renderForm();
   $('pause').textContent = player.paused ? 'Resume' : 'Pause';
   ($('pause') as HTMLButtonElement).disabled = !player.playing;
+  syncMidiButton();
   $('status').textContent = player.paused ? 'paused' : player.playing
     ? `${keyName(state.key)} . cycle ${state.cycle} . pulse ${state.pulseVoices} . breath ${state.breathDepth} . ${player.decisions.length} decisions`
     : 'stopped';
@@ -381,6 +388,8 @@ async function play() {
 }
 
 function stop() {
+  if (midiCapture.recording) finishMidiCapture();
+  midiCapture.clear();
   player.stop();
   $('play').textContent = 'Start';
   render(player.state);
@@ -396,6 +405,37 @@ async function resume() {
   await player.resume();
   render(player.state);
 }
+
+
+let midiDownload: Uint8Array<ArrayBuffer> | undefined;
+const recordMidi = $('record-midi') as HTMLButtonElement;
+const midiStatus = $('midi-status');
+
+function syncMidiButton() {
+  recordMidi.textContent = midiCapture.recording ? 'Stop & download MIDI' : midiDownload ? 'Download MIDI' : 'Record MIDI';
+  recordMidi.disabled = !midiCapture.recording && !midiDownload && (!player.playing || player.paused);
+}
+
+function finishMidiCapture() {
+  midiDownload = midiCapture.stop(ctx.currentTime, bpm(player.piece.pulsesPerMinute));
+  midiStatus.textContent = midiDownload ? 'MIDI ready' : 'No notes recorded';
+}
+
+recordMidi.onclick = () => {
+  if (midiCapture.recording) finishMidiCapture();
+  else if (!midiDownload) {
+    midiCapture.start(ctx.currentTime);
+    midiStatus.textContent = 'Recording MIDI…';
+  }
+  if (midiDownload) {
+    const url = URL.createObjectURL(new Blob([midiDownload], { type: 'audio/midi' }));
+    el('a', { href: url, download: 'pulse.mid' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    midiDownload = undefined;
+    midiStatus.textContent = 'MIDI downloaded';
+  }
+  syncMidiButton();
+};
 
 /** Master volume, 0..1, on our own master node (perceptually: squared). */
 const stored = Number(localStorage.getItem('pulse.volume'));
