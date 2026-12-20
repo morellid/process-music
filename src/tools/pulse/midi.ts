@@ -1,6 +1,6 @@
 import type { ScheduledNote } from '../../runtime/types';
 
-type Gate = ScheduledNote & { end: number };
+export type Gate = ScheduledNote & { end: number };
 type Tempo = { time: number; micros: number };
 type Take = { start: number; gates: Gate[]; tempos: Tempo[] };
 const PPQ = 960;
@@ -91,10 +91,14 @@ export class MidiCapture {
   private tempos: Tempo[] = [];
   private take?: Take;
   get recording() { return this.take !== undefined; }
+  get scheduledNotes(): readonly Readonly<Gate>[] { return this.pending; }
 
   cycle(time: number, bpm: number, now: number) {
-    // Capture can begin between boundaries, after these notes have already been queued.
-    this.pending = this.pending.filter((n) => n.time >= now);
+    // Keep the lookahead plus the history of the oldest held gate. A later short gate may
+    // have retriggered it on the live MIDI channel even after that short gate has ended.
+    let since = now;
+    for (const n of this.pending) if (n.end >= now) since = Math.min(since, n.time);
+    this.pending = this.pending.filter((n) => n.time >= since);
     let active = this.tempos.length - 1;
     while (active >= 0 && this.tempos[active]!.time > now) active--;
     if (active > 0) this.tempos.splice(0, active);

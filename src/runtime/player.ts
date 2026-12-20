@@ -34,6 +34,7 @@ export class Player<S extends { cycle: number }, P extends Timing, T> {
   /** Every note as it is scheduled, in audio time (for live views). */
   onNote?: (note: ScheduledNote) => void;
   onScheduledCycle?: (time: number, pulsesPerMinute: number) => void;
+  onTick?: () => void;
   director?: Director<S, P, T>;
   private nextCycleTime = 0;
   private clock?: Worker;
@@ -148,5 +149,6 @@ export class Player<S extends { cycle: number }, P extends Timing, T> {
       this.shown.push({ time: this.nextCycleTime, state, targets: this.targets });
       this.nextCycleTime += cycleSec;
     }
+    this.onTick?.();
   }
 }
