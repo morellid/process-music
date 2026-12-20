@@ -52,6 +52,12 @@ Each piece is a mechanism: a melodic **M voice** moves stepwise around a central
 - **Mensuration canon.** The same line at once in two or three voices at proportional speeds (1:2, 1:3, 1:4, 1:2:4), each slower voice an octave lower, as in *Cantus*. Faster voices repeat the line, so all voices finish together on a tonic chord.
 - **Fixed form.** Every load composes a random piece of about one to four minutes, shown whole with a playhead. Nothing changes it while it plays: the controls shape the *next* piece, which follows after a short silence (or at once, with "Next piece now").
 
+### Download the score or play it into a MIDI instrument
+
+**Download score MIDI** saves the entire piece drawn on the canvas, including while stopped. It preserves the score's tempo, phrases, staggered canon entries and closing chord. Editing **Next piece** does not change the export until the new score appears. The file is not a recording: it has the composed pitches, timings and velocities, not sampler variation, sounds or the silence between pieces.
+
+For external instruments, use **Enable MIDI output** and select a port as in Pulse. Live output uses the played notes and stable channels **M1/T1 = 1/2**, **M2/T2 = 3/4**, and **M3/T3 = 5/6**, the same channels as the named tracks in the file. **Pause**, **Stop** and **Next piece now** release the notes Tintinnabuli has sent and cancel pending sends.
+
 ## Under the hood
 
 Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr). Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.

@@ -3,9 +3,13 @@
 import './style.css';
 import { EnsembleOutput, INSTRUMENTS, type InstrumentName, type Routing } from '../../../runtime/ensemble-output';
 import { Player, type Director } from '../../../runtime/player';
-import { compose, describe, randomSpec, routingFor, tonicName } from '../compose';
+import { midiAudioTime } from '../../../runtime/live-midi';
+import { createMidiOutputControl } from '../../../runtime/midi-output-control';
+import { ScheduledGates } from '../../../runtime/scheduled-gates';
+import { compose, describe, randomSpec, routingFor, tonicName, type Composition } from '../compose';
 import { CYCLE, elapsed, finished, initialState, step, type Piece, type TintiState } from '../engine';
 import { CANONS, MODE_CYCLES, PROCESSES, T_VOICES, type Spec } from '../model';
+import { SCORE_VOICES, scoreMidi } from '../midi';
 import { drawScore } from './score';
 
 import.meta.hot?.on('vite:beforeUpdate', () => location.reload());
@@ -25,6 +29,18 @@ const first = pieceOf(randomSpec(seed()));
 const output = new EnsembleOutput(ctx, master, routingFor(first.composition));
 const player = new Player<TintiState, Piece, Record<string, never>>(ctx, output, step, initialState(), first, {});
 (window as unknown as { player: typeof player }).player = player;
+const scheduled = new ScheduledGates();
+let pausePending = false;
+const liveMidi = createMidiOutputControl(ctx, SCORE_VOICES, () => scheduled.notes, () => player.playing && !pausePending);
+player.onTick = liveMidi.tick;
+player.onScheduledCycle = () => scheduled.prune(midiAudioTime(ctx, performance.now()));
+output.onScheduledNote = (note, voice, retriggerTime) => scheduled.note(note, voice, retriggerTime);
+
+function stopPlayback() {
+  liveMidi.suspend();
+  scheduled.clear();
+  player.stop();
+}
 
 /** Compose the next spec; a fresh random next is drawn unless the settings are kept. */
 function takeNext(): Piece {
@@ -64,6 +80,7 @@ const playButton = el('button', { textContent: 'Start' });
 const pauseButton = el('button', { textContent: 'Pause', disabled: true });
 const volumeInput = el('input', { type: 'range', min: '0', max: '1', step: '0.01' });
 const nextButton = el('button', { textContent: 'Next piece now', title: 'start the next piece at once' });
+const saveMidi = el('button', { textContent: 'Download score MIDI', disabled: true });
 const status = el('span', { id: 'status', textContent: 'stopped' });
 const nowText = el('p', { className: 'now' });
 const canvas = el('canvas');
@@ -71,7 +88,7 @@ const controls = el('div', { id: 'controls' });
 const nextText = el('p', { className: 'muted' });
 
 document.body.append(
-  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, status),
+  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, saveMidi, ...liveMidi.elements, status),
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
       el('p', { className: 'muted', textContent: 'Each colour is one voice of the canon: the melodic M voice solid, its T voice (notes of the tonic triad) lighter. The form is fixed before the first note.' })),
@@ -142,16 +159,25 @@ function position() {
   return Math.min(shown.length, mark.position + ((ctx.currentTime - mark.time) * shown.spec.unitsPerMinute) / 60);
 }
 
-let drawn = { composition: undefined as unknown, position: -1, width: 0 };
+let drawn: { composition?: Composition; position: number; width: number } = { position: -1, width: 0 };
 function frame() {
   const p = position(), width = canvas.parentElement!.clientWidth;
   if (drawn.composition !== shown || Math.abs(drawn.position - p) > 0.05 || drawn.width !== width) {
     drawScore(canvas, shown, p);
     nowText.textContent = describe(shown.spec, shown.length);
     drawn = { composition: shown, position: p, width };
+    saveMidi.disabled = false;
   }
   requestAnimationFrame(frame);
 }
+
+saveMidi.onclick = () => {
+  if (!drawn.composition) return;
+  const bytes = scoreMidi(drawn.composition);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+  el('a', { href: url, download: 'tintinnabuli.mid' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 function renderStatus() {
   pauseButton.textContent = player.paused ? 'Resume' : 'Pause';
@@ -189,19 +215,24 @@ function rewind() {
 
 playButton.onclick = async () => {
   if (!player.playing) return start();
-  player.stop();
+  stopPlayback();
   rewind();
   renderStatus();
 };
 pauseButton.onclick = async () => {
   if (player.paused) await player.resume();
-  else await player.pause();
+  else {
+    pausePending = true;
+    liveMidi.suspend();
+    try { await player.pause(); }
+    finally { pausePending = false; }
+  }
   renderStatus();
 };
 // A clean cut: stop the old piece (nothing of it overlaps the new one), route, then start the next from its first note.
 nextButton.onclick = async () => {
   const playing = player.playing;
-  player.stop();
+  stopPlayback();
   const piece = upcoming ?? takeNext();
   upcoming = undefined;
   await output.route(routingFor(piece.composition)).catch(() => {});

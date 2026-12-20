@@ -1,10 +1,8 @@
-import { LAYERS } from '../../runtime/routing';
-import type { Gate } from './midi';
+import { MIDI_CHANNELS, midiByte } from './midi-file';
+import type { Gate } from './scheduled-gates';
 
 export type LiveMidiPort = Pick<MIDIOutput, 'send'>;
 const HORIZON = 0.06; // Two Player ticks plus margin; only wake separately for imminent notes.
-const channels = new Map<string, number>(LAYERS.map((name, i) => [name, i < 9 ? i : i + 1]));
-const byte = (value: number, minimum = 0) => Math.min(127, Math.max(minimum, Math.round(value)));
 
 /** Project Web Audio's output position onto the performance clock used for browser wake-ups. */
 export function midiAudioTime(ctx: Pick<AudioContext, 'currentTime' | 'getOutputTimestamp'>, wall: number) {
@@ -20,6 +18,11 @@ export class LiveMidi {
   private since = Infinity;
   private lastPump = -Infinity;
   private active = new Map<number, Readonly<Gate>>();
+  private channels: Map<string, number | undefined>;
+
+  constructor(layers: readonly string[]) {
+    this.channels = new Map(layers.map((name, i) => [name, MIDI_CHANNELS[i]]));
+  }
 
   select(port?: LiveMidiPort) {
     this.suspend();
@@ -46,9 +49,9 @@ export class LiveMidi {
     const until = now + HORIZON;
     const byKey = new Map<number, Readonly<Gate>[]>();
     for (const note of notes) {
-      const channel = channels.get(note.layer);
+      const channel = this.channels.get(note.layer);
       if (channel === undefined || note.time < this.since || note.time > until || note.end <= note.time) continue;
-      const key = channel * 128 + byte(note.midi);
+      const key = channel * 128 + midiByte(note.midi);
       const group = byKey.get(key);
       if (group) group.push(note);
       else byKey.set(key, [note]);
@@ -79,7 +82,7 @@ export class LiveMidi {
     }
     for (const [key, gate] of current) {
       if (this.active.get(key) !== gate) {
-        this.port.send([0x90 | (key >> 7), key & 0x7f, byte(gate.velocity, 1)]);
+        this.port.send([0x90 | (key >> 7), key & 0x7f, midiByte(gate.velocity, 1)]);
         this.active.set(key, gate);
       }
     }
