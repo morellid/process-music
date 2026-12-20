@@ -5,7 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pulse</title>
   </head>
-  <body>
+  <body class="theme-pulse">
+    <section class="tool-intro" id="studio-intro" aria-labelledby="intro-title">
+      <div class="intro-masthead"><a href="../">Process music</a><span>Study 01 / 02</span></div>
+      <div class="intro-spread">
+        <div class="intro-copy">
+          <p class="intro-kicker">A study in gradual change</p>
+          <h1 id="intro-title" tabindex="-1">Pulse</h1>
+          <p class="intro-deck">Build a piece around a steady pulse. A short pattern repeats while notes and layers are added or taken away, one step at a time.</p>
+          <button type="button" class="intro-launch" id="open-studio" disabled>Open studio <span aria-hidden="true">→</span></button>
+          <p class="intro-caption">Press Start in the studio when you want to hear it.</p>
+        </div>
+        <figure class="intro-figure">
+          <div class="intro-figure-label"><span>FIG. 01</span><strong>One change per pass</strong></div>
+          <svg width="384" height="186" viewBox="0 0 384 186" aria-hidden="true" focusable="false">
+            <defs>
+              <g id="pulse-row">
+                <path class="diagram-rule" d="M92 0H366"/>
+                <circle cx="112" r="3"/><circle cx="146" r="3"/><circle cx="180" r="3"/><circle cx="214" r="3"/>
+                <circle cx="248" r="3"/><circle cx="282" r="3"/><circle cx="316" r="3"/><circle cx="350" r="3"/>
+              </g>
+            </defs>
+            <path class="diagram-rule diagram-dash" d="M112 20V164M146 20V164M180 20V164M214 20V164M248 20V164M282 20V164M316 20V164M350 20V164"/>
+            <g class="diagram-soft"><use href="#pulse-row" y="46"/><use href="#pulse-row" y="104"/><use href="#pulse-row" y="162"/></g>
+            <g><text x="0" y="38">PASS 01</text><text x="0" y="96">PASS 02</text><text x="0" y="154">PASS 03</text></g>
+            <g class="diagram-solid">
+              <rect x="106" y="23" width="12" height="12" rx="2"/>
+              <rect x="106" y="81" width="12" height="12" rx="2"/><rect x="208" y="81" width="12" height="12" rx="2"/>
+              <rect x="106" y="139" width="12" height="12" rx="2"/><rect x="208" y="139" width="12" height="12" rx="2"/><rect x="276" y="139" width="12" height="12" rx="2"/>
+            </g>
+          </svg>
+          <figcaption>Example: the beat stays put while a second and then a third note fill the loop.</figcaption>
+        </figure>
+      </div>
+      <section class="intro-guide">
+        <h2>How it works</h2>
+        <ol role="list">
+          <li><strong>Start with a pattern</strong><p>A repeating figure sits over a cycle of chords. In the Desk, the order you enter notes is the order in which the figure builds.</p></li>
+          <li><strong>Steer the piece as it plays</strong><p>There is no fixed ending. Steer the pattern or let the automatic form build, hold and thin out the texture. A new scenario morphs in without restarting the music.</p></li>
+          <li><strong>Watch the layers</strong><p>Switch to Voices to see the bass, the pattern and its delayed copy (the canon), alongside the other layers, as they sound. Record MIDI saves the notes played during your take.</p></li>
+        </ol>
+      </section>
+    </section>
     <script type="module" src="/src/tools/pulse/ui/desk/desk.ts"></script>
   </body>
 </html>

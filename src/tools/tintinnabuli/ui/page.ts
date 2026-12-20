@@ -5,6 +5,7 @@ import { EnsembleOutput, INSTRUMENTS, type InstrumentName, type Routing } from '
 import { Player, type Director } from '../../../runtime/player';
 import { midiAudioTime } from '../../../runtime/live-midi';
 import { createMidiOutputControl } from '../../../runtime/midi-output-control';
+import { mountStudio } from '../../../runtime/studio-shell';
 import { ScheduledGates } from '../../../runtime/scheduled-gates';
 import { compose, describe, randomSpec, routingFor, tonicName, type Composition } from '../compose';
 import { CYCLE, elapsed, finished, initialState, step, type Piece, type TintiState } from '../engine';
@@ -76,7 +77,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return e as HTMLElementTagNameMap[K];
 }
 
-const playButton = el('button', { textContent: 'Start' });
+const playButton = el('button', { className: 'studio-transport', textContent: 'Start' });
 const pauseButton = el('button', { textContent: 'Pause', disabled: true });
 const volumeInput = el('input', { type: 'range', min: '0', max: '1', step: '0.01' });
 const nextButton = el('button', { textContent: 'Next piece now', title: 'start the next piece at once' });
@@ -87,7 +88,7 @@ const canvas = el('canvas');
 const controls = el('div', { id: 'controls' });
 const nextText = el('p', { className: 'muted' });
 
-document.body.append(
+mountStudio(
   el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, saveMidi, ...liveMidi.elements, status),
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
@@ -162,7 +163,7 @@ function position() {
 let drawn: { composition?: Composition; position: number; width: number } = { position: -1, width: 0 };
 function frame() {
   const p = position(), width = canvas.parentElement!.clientWidth;
-  if (drawn.composition !== shown || Math.abs(drawn.position - p) > 0.05 || drawn.width !== width) {
+  if (width > 0 && (drawn.composition !== shown || Math.abs(drawn.position - p) > 0.05 || drawn.width !== width)) {
     drawScore(canvas, shown, p);
     nowText.textContent = describe(shown.spec, shown.length);
     drawn = { composition: shown, position: p, width };
