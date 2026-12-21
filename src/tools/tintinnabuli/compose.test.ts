@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { fromIndex, index, midi } from '../../runtime/theory';
-import { INSTRUMENTS } from '../../runtime/routing';
+import { INSTRUMENTS, RESONANT_PATCHES } from '../../runtime/routing';
 import { compose, describe as describePiece, inTriad, mPhrase, phraseLengths, randomSpec, routingFor, tNote, tonicLetter, tonicName } from './compose';
 import { T_VOICES, type Spec } from './model';
 
@@ -138,5 +138,20 @@ describe('review findings', () => {
       // A Resonant voice out of its range falls back to the Resonant piano, never to the sampled one.
       for (const inst of Object.values(routingFor(compose(spec)))) expect('resonant' in INSTRUMENTS[inst]).toBe(true);
     }
+  });
+
+  test('Resonant pieces: the voices differ in timbre, and every patch stays nearly harmonic', () => {
+    // Davide, 2026-12-21: the voices sounded alike, and a high Inharmonic blurred the harmony.
+    for (const patch of Object.values(RESONANT_PATCHES)) expect(patch.inharmonic).toBeLessThanOrEqual(0.06);
+    let checked = 0;
+    for (const spec of seeds.map(randomSpec).filter((s) => 'resonant' in INSTRUMENTS[s.instruments.m])) {
+      const routing = routingFor(compose(spec));
+      const voices = spec.speeds.length;
+      for (let v = 1; v <= voices; v++) expect(routing[`T${v}`]).not.toBe(routing[`M${v}`]);
+      const ms = new Set(Array.from({ length: voices }, (_, v) => routing[`M${v + 1}`]));
+      // Distinct unless a voice's register forced it onto another patch of the family.
+      if (ms.size === voices) checked++;
+    }
+    expect(checked).toBeGreaterThan(100);
   });
 });

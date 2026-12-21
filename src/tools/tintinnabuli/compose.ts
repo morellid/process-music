@@ -1,6 +1,6 @@
 // The whole piece is composed before it plays (D6): compose() turns a Spec into every note, in units.
 // Pitches are diatonic indices (letter steps from C-1); the key signature decides accidentals at render time.
-import { INSTRUMENTS, type InstrumentName, type Routing } from '../../runtime/routing';
+import { INSTRUMENTS, RESONANT_FAMILIES, type InstrumentName, type Routing } from '../../runtime/routing';
 import { fromIndex, LETTERS, midi, type KeySig } from '../../runtime/theory';
 import type { NoteEvent } from '../../runtime/types';
 import { CANONS, MODE_CYCLES, PROCESSES, T_VOICES, type Mode, type Process, type Spec, type TVoice } from './model';
@@ -84,21 +84,41 @@ export function compose(spec: Spec): Composition {
 }
 
 /**
- * Each layer on its instrument, unless the instrument can't reach all of the layer's notes: then a piano of the same
- * kind (the Resonant piano for a Resonant instrument, so a piece keeps one sound world; else the sampled piano).
- * The output folds out-of-range notes by an octave, which would break a stepwise line, so a voice never relies on it.
+ * The instruments a layer may play on, best first. A sampled instrument: itself, then the sampled piano. A Resonant
+ * one: canon voice v (layers M{v+1}, T{v+1}) starts v patches further along the instrument's family, so the voices
+ * differ in timbre (Davide, 2026-12-21: "si assomigliano tutti"), then the rest of the family, then the Resonant
+ * piano, so a piece keeps one sound world.
+ */
+function candidates(spec: Spec, layer: string): InstrumentName[] {
+  const wanted: InstrumentName = layer[0] === 'M' ? spec.instruments.m : spec.instruments.t;
+  const family = RESONANT_FAMILIES.find((f) => f.includes(wanted));
+  if (!family) return [wanted, 'piano'];
+  const v = Math.max(0, Number(layer.slice(1)) - 1);
+  const start = family.indexOf(wanted) + v;
+  return [...family.map((_, i) => family[(start + i) % family.length]!), 'resonant piano'];
+}
+
+/**
+ * Each layer on the first of its candidates whose range holds all the layer's notes and that no other layer plays;
+ * failing that, at least not the instrument of its partner voice (the M of the same canon voice). The output folds out-of-range
+ * notes by an octave, which would break a stepwise line, so a voice never relies on it.
  */
 export function routingFor({ spec, events }: Composition): Routing {
   const routing: Routing = {};
-  for (const layer of new Set(events.map((e) => e.layer))) {
-    const wanted: InstrumentName = layer[0] === 'M' ? spec.instruments.m : spec.instruments.t;
+  const layers = [...new Set(events.map((e) => e.layer))].sort((x, y) => (x[0] === y[0] ? 0 : x[0] === 'M' ? -1 : 1));
+  for (const layer of layers) {
     const notes = events.filter((e) => e.layer === layer).map((e) => e.midi);
-    const [lo, hi] = INSTRUMENTS[wanted].range;
-    const fallback: InstrumentName = 'resonant' in INSTRUMENTS[wanted] ? 'resonant piano' : 'piano';
-    routing[layer] = Math.min(...notes) >= lo && Math.max(...notes) <= hi ? wanted : fallback;
+    const fits = (name: InstrumentName) => Math.min(...notes) >= INSTRUMENTS[name].range[0] && Math.max(...notes) <= INSTRUMENTS[name].range[1];
+    const partner = layer[0] === 'T' ? routing[`M${layer.slice(1)}`] : undefined;
+    const options = candidates(spec, layer).filter(fits);
+    const used = new Set(Object.values(routing));
+    routing[layer] = options.find((name) => !used.has(name)) ?? options.find((name) => name !== partner) ?? options[0] ?? 'piano';
   }
   return routing;
 }
+
+/** The instrument a layer would play on if its notes fitted everywhere. */
+export const preferredFor = (spec: Spec, layer: string): InstrumentName => candidates(spec, layer)[0]!;
 
 // ---- Random pieces --------------------------------------------------------
 
@@ -114,10 +134,11 @@ function rng(seed: number) {
 }
 
 // Mostly Resonant Synth (2026-12-21, Davide: Part's writing in C418's sound world); the sample libraries stay as colours.
+// Resonant pairs put M on a singing patch and T on a struck one, so the two voices never share a timbre.
 const COLOURS: Spec['instruments'][] = [
-  { m: 'resonant piano', t: 'resonant piano' }, { m: 'resonant piano', t: 'resonant piano' }, { m: 'resonant piano', t: 'resonant piano' },
-  { m: 'resonant piano', t: 'resonant chime' }, { m: 'resonant piano', t: 'resonant chime' },
-  { m: 'resonant chime', t: 'resonant piano' },
+  { m: 'resonant voice', t: 'resonant chime' }, { m: 'resonant voice', t: 'resonant glass' }, { m: 'resonant voice', t: 'resonant harp' },
+  { m: 'resonant piano', t: 'resonant glass' }, { m: 'resonant piano', t: 'resonant chime' },
+  { m: 'resonant felt', t: 'resonant glass' },
   { m: 'piano', t: 'piano' }, { m: 'piano', t: 'vibraphone' },
 ];
 
@@ -146,7 +167,7 @@ export function randomSpec(seed: number): Spec {
   // The register where the most voices fit their chosen instruments (the rest play on piano).
   const misfits = (centreOctave: number) => {
     const composition = compose({ ...sized, centreOctave });
-    return Object.entries(routingFor(composition)).filter(([layer, inst]) => inst !== (layer[0] === 'M' ? sized.instruments.m : sized.instruments.t)).length;
+    return Object.entries(routingFor(composition)).filter(([layer, inst]) => inst !== preferredFor(sized, layer)).length;
   };
   const centreOctave = [base.centreOctave, 4, 5, 3].reduce((best, o) => (misfits(o) < misfits(best) ? o : best));
   return { ...sized, centreOctave };
