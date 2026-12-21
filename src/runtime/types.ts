@@ -13,6 +13,8 @@ export interface Output {
   ready: Promise<unknown>;
   play(note: ScheduledNote): void;
   stopAll(): void;
+  /** Sustain pedal at an audio time, on instruments that have one (Resonant Synth); others ignore it. */
+  pedal?(down: boolean, time: number): void;
 }
 
 /** Who asked for a change: kept in the decisions log (D4). */

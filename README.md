@@ -50,6 +50,7 @@ Each piece is a mechanism: a melodic **M voice** moves stepwise around a central
 - **Phrase process.** Phrases grow (1, 2 ... n notes), shrink, rise and fall (an arch), or stay fixed. Every phrase ends on a longer note and a breath.
 - **T voice.** The 1st or 2nd triad note above, below, or alternating.
 - **Mensuration canon.** The same line at once in two or three voices at proportional speeds (1:2, 1:3, 1:4, 1:2:4), each slower voice an octave lower, as in *Cantus*. Faster voices repeat the line, so all voices finish together on a tonic chord.
+- **Sound.** Pärt's writing in C418's sound world: most pieces play on [Resonant Synth](https://github.com/morellid/resonant-synth), an original struck instrument synthesised in the page, as a *resonant piano* or a *resonant chime*. The sustain pedal is held through each piece, so its sympathetic strings keep the triad ringing under the moving line, and lifted when the last chord ends. The sampled piano, vibraphone and marimba remain as other colours (**M on**, **T on**, **pedal** in Next piece).
 - **Fixed form.** Every load composes a random piece of about one to four minutes, shown whole with a playhead. Nothing changes it while it plays: the controls shape the *next* piece, which follows after a short silence (or at once, with "Next piece now").
 
 ### Download the score or play it into a MIDI instrument
@@ -60,7 +61,7 @@ For external instruments, use **Enable MIDI output** and select a port as in Pul
 
 ## Under the hood
 
-Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr). Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.
+Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr) for the sampled instruments and [Resonant Synth](https://github.com/morellid/resonant-synth) (its C++ core as 42 KB of WebAssembly in an AudioWorklet, vendored in `src/vendor/resonant-synth/`) for the synthesised ones. Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.
 
 ## Run
 
@@ -79,6 +80,7 @@ npm run build   # static site in dist/
 - `src/tools/pulse/ui/desk/`: the page.
 - `src/tools/pulse/control.ts`: the control surface for anything outside the page that wants to steer the music (the same command path as the UI).
 - `src/tools/tintinnabuli/`: model, composer (the whole piece from a spec), stepper, `ui/` the page.
+- `src/vendor/resonant-synth/`: the Web build of Resonant Synth, copied from its repository (see its README there); `src/runtime/resonant-output.ts` plays it like a sample library.
 
 Design decisions and their reasons: [DECISIONS.md](DECISIONS.md).
 
@@ -88,6 +90,7 @@ Samples are loaded at runtime from the [smpldsnds](https://github.com/smpldsnds)
 
 - Piano: [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), Steinway samples released into the public domain by Akai.
 - Marimba and vibraphone: [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
+- Resonant piano and chime: [Resonant Synth](https://github.com/morellid/resonant-synth), synthesised, no samples; its core and Web build are MIT.
 
 ## License
 

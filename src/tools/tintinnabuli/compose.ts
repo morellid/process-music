@@ -84,7 +84,8 @@ export function compose(spec: Spec): Composition {
 }
 
 /**
- * Each layer on its instrument, unless the instrument can't reach all of the layer's notes: then piano.
+ * Each layer on its instrument, unless the instrument can't reach all of the layer's notes: then a piano of the same
+ * kind (the Resonant piano for a Resonant instrument, so a piece keeps one sound world; else the sampled piano).
  * The output folds out-of-range notes by an octave, which would break a stepwise line, so a voice never relies on it.
  */
 export function routingFor({ spec, events }: Composition): Routing {
@@ -93,7 +94,8 @@ export function routingFor({ spec, events }: Composition): Routing {
     const wanted: InstrumentName = layer[0] === 'M' ? spec.instruments.m : spec.instruments.t;
     const notes = events.filter((e) => e.layer === layer).map((e) => e.midi);
     const [lo, hi] = INSTRUMENTS[wanted].range;
-    routing[layer] = Math.min(...notes) >= lo && Math.max(...notes) <= hi ? wanted : 'piano';
+    const fallback: InstrumentName = 'resonant' in INSTRUMENTS[wanted] ? 'resonant piano' : 'piano';
+    routing[layer] = Math.min(...notes) >= lo && Math.max(...notes) <= hi ? wanted : fallback;
   }
   return routing;
 }
@@ -111,10 +113,12 @@ function rng(seed: number) {
   };
 }
 
+// Mostly Resonant Synth (2026-12-21, Davide: Part's writing in C418's sound world); the sample libraries stay as colours.
 const COLOURS: Spec['instruments'][] = [
-  { m: 'piano', t: 'piano' }, { m: 'piano', t: 'piano' },
-  { m: 'piano', t: 'vibraphone' }, { m: 'piano', t: 'vibraphone' },
-  { m: 'vibraphone', t: 'piano' }, { m: 'marimba', t: 'vibraphone' },
+  { m: 'resonant piano', t: 'resonant piano' }, { m: 'resonant piano', t: 'resonant piano' }, { m: 'resonant piano', t: 'resonant piano' },
+  { m: 'resonant piano', t: 'resonant chime' }, { m: 'resonant piano', t: 'resonant chime' },
+  { m: 'resonant chime', t: 'resonant piano' },
+  { m: 'piano', t: 'piano' }, { m: 'piano', t: 'vibraphone' },
 ];
 
 /** A random piece; its phrase count is chosen so that it lasts close to a random target of 75-210 seconds. */
@@ -132,6 +136,7 @@ export function randomSpec(seed: number): Spec {
     speeds,
     t: pick(T_VOICES),
     instruments: pick(COLOURS),
+    pedal: true,
     unitsPerMinute: 60 + Math.floor(r() * 9) * 5,
   };
   const target = 75 + r() * 135;

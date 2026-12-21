@@ -219,7 +219,17 @@ First UI candidates: text-to-music; centre-and-mode wheel with the T-voice ringi
 - **Instruments never change inside a piece:** the next piece's samples are preloaded while the controls show it, its routing is set when the silence after the current piece begins, and already-scheduled notes keep their instrument. "Next piece now" stops the old piece and starts the new one from its first note: a clean cut, no overlap.
 - **Rhythm:** equal units, the phrase-final note doubled, a breath of 1-3 units after each phrase, all scaled by the voice's speed.
 - **Random pieces:** the phrase count is fitted to a random target length of 75-210 s.
-- **Not built yet:** text setting (still to verify against Hillier), staggered canon entries, pedal, bells. Instruments: piano, vibraphone, marimba.
+- **Not built yet:** text setting (still to verify against Hillier), staggered canon entries, bells. Instruments: piano, vibraphone, marimba.
+
+## D6b - Tintinnabuli on Resonant Synth (2026-12-21)
+
+Davide: the idea is to fuse Pärt's compositional language with C418's sound language. So Tintinnabuli plays mostly on [Resonant Synth](https://github.com/morellid/resonant-synth), the original struck instrument whose sound target is C418's (quiet, close, soft attacks, evolving tails). The composition engine and the synth stay separate: Tintinnabuli decides the notes, the synth plays them.
+
+- **How it is hosted.** The synth's Web build (its C++ core as WebAssembly in an AudioWorklet, MIT) is vendored in `src/vendor/resonant-synth/` and wrapped as one more instrument behind EnsembleOutput, with the same start/stop shape as a smplr instrument. Two patches: *resonant piano* (soft, near-harmonic) and *resonant chime* (brighter, stretched partials). Nothing to download from a CDN, so they start at once.
+- **Pedal.** `Spec.pedal` (default on): the pedal goes down with the first note of a piece and up when its last chord ends, so the sympathetic strings keep the triad ringing under the M line and the tail fades in the silence between pieces. The pedal is a performance event sent through `Output.pedal`; the sampled instruments have none and ignore it (D3's pedal for smplr is still not built), and it is not in the MIDI export or live MIDI yet.
+- **Random pieces** are mostly Resonant (piano on both voices, or piano with chime); the sampled colours remain. A Resonant voice out of range falls back to the Resonant piano, not the sampled one, so a piece keeps one sound world.
+- **Pulse is unchanged by default:** its form recolours only among the sample libraries (`SAMPLED`) unless its scope lists the Resonant instruments, which its menus now offer.
+- **Not checked yet:** level against the sampled piano by ear (both patches render near -19 LUFS on a tintinnabuli texture), Safari and phones.
 - **UI:** the whole piece as a score with a playhead (form is fixed, so it can be shown in full); controls edit only the next piece.
 
 ## D7 - Strudel: no (recommended)
