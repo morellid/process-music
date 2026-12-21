@@ -1,42 +1,24 @@
-export type ParamInfo = {
-  id: string;
-  name: string;
-  unit: string;
-  min: number;
-  max: number;
-  default: number;
-  log: boolean;
-  value: number;
-};
+// Types for the part of Resonant Synth's Web API this app uses (the build ships plain JavaScript).
+export type ParamSpec = { id: string; name: string; unit: string; min: number; max: number; default: number; log: boolean };
 
-export type ResonantSynthOptions = {
-  /** Folder of resonant-worklet.js and resonant-synth.wasm, resolved against this module. */
-  baseUrl?: string | URL;
-  /** The two files by their own URLs, when a bundler renames them (overrides baseUrl). */
-  wasmUrl?: string | URL;
-  workletUrl?: string | URL;
-  /** Initial parameter values by id. */
-  params?: Record<string, number>;
-  /** Polyphony, 1..32 (default 16). */
-  maxVoices?: number;
-};
-
-export function createResonantSynth(context: BaseAudioContext, options?: ResonantSynthOptions): Promise<ResonantSynth>;
+export function createResonantSynth(
+  context: BaseAudioContext,
+  options?: { wasmUrl?: string | URL; processorUrl?: string | URL; maxVoices?: number; params?: Record<string, number> },
+): Promise<ResonantSynth>;
 
 export class ResonantSynth {
-  readonly context: BaseAudioContext;
-  readonly node: AudioWorkletNode;
-  readonly params: ParamInfo[];
-  noteOn(note: number, velocity: number, time?: number): number;
-  noteOff(note: number, time?: number, id?: number): void;
-  play(note: number, velocity: number, time: number, duration?: number): (at?: number) => void;
-  sustain(down: boolean, time?: number): void;
-  setParam(id: string, value: number, time?: number): void;
-  cancelScheduled(): void;
-  allNotesOff(time?: number): void;
-  stop(): void;
-  reset(time?: number): void;
-  sync(): Promise<void>;
+  readonly params: ParamSpec[];
   connect(destination: AudioNode): AudioNode;
   disconnect(): void;
+  noteOn(note: number, velocity?: number, time?: number): void;
+  noteOff(note: number, time?: number): void;
+  /** Returns a function that releases this strike early. */
+  play(note: number, velocity?: number, duration?: number, time?: number): (time?: number) => void;
+  sustain(down: boolean, time?: number): void;
+  setParam(id: string, value: number, time?: number): void;
+  allNotesOff(time?: number): void;
+  cancelScheduled(): void;
+  panic(): void;
+  sync(): Promise<void>;
+  dispose(): void;
 }

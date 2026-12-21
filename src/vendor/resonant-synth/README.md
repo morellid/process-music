@@ -1,5 +1,5 @@
 # Resonant Synth (vendored Web build)
 
-Built from [morellid/resonant-synth](https://github.com/morellid/resonant-synth) `web/` at commit `7256e15` (branch `claude/project-thread-u5lwit`, PR #6): the instrument's C++ core compiled to WebAssembly, its AudioWorklet and JavaScript API. MIT (see LICENSE). Do not edit these files here: change the synth in its own repository and copy a new build.
+Built from [morellid/resonant-synth](https://github.com/morellid/resonant-synth) at commit `d324dcf` (PR #6, stacked on the Web build in PR #5): the instrument's C++ core compiled to WebAssembly, its AudioWorklet processor and its JavaScript API. MIT (see LICENSE). Do not edit these files here: change the synth in its own repository and copy a new build.
 
-To update: in resonant-synth run `web/build.sh` (or download `resonant-synth-web-<version>.zip` from a release), copy `web/dist/*` here, and update the commit above.
+To update: in resonant-synth, `emcmake cmake -S . -B build-web && cmake --build build-web` (Emscripten 7.0.5, as its CI), copy `resonant-synth.js`, `resonant-processor.js` and `resonant.wasm` from `build-web/web/dist/` here (or take them from the CI artifact `resonant-synth-web`), and update the commit above. `resonant-synth.d.ts` here is ours: the API types this app relies on.

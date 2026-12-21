@@ -61,7 +61,7 @@ For external instruments, use **Enable MIDI output** and select a port as in Pul
 
 ## Under the hood
 
-Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr) for the sampled instruments and [Resonant Synth](https://github.com/morellid/resonant-synth) (its C++ core as 42 KB of WebAssembly in an AudioWorklet, vendored in `src/vendor/resonant-synth/`) for the synthesised ones. Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.
+Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr) for the sampled instruments and [Resonant Synth](https://github.com/morellid/resonant-synth) (its C++ core as about 40 KB of WebAssembly in an AudioWorklet, vendored in `src/vendor/resonant-synth/`) for the synthesised ones. Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.
 
 ## Run
 

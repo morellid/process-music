@@ -7,12 +7,13 @@ vi.mock('../vendor/resonant-synth/resonant-synth.js', () => ({
     calls.push(['create', options.params]);
     return {
       connect: () => {},
-      play: (note: number, velocity: number, time: number, duration?: number) => {
+      play: (note: number, velocity: number, duration: number, time: number) => {
         calls.push(['play', note, velocity, time, duration]);
         return (at?: number) => calls.push(['release', note, at]);
       },
       sustain: (down: boolean, time: number) => calls.push(['sustain', down, time]),
-      stop: () => calls.push(['stop']),
+      cancelScheduled: () => calls.push(['cancel']),
+      allNotesOff: () => calls.push(['stop']),
     };
   },
 }));
@@ -39,5 +40,5 @@ test('a layer routed to a Resonant instrument plays on the synth, with its patch
   expect(Math.abs(time! - 1)).toBeLessThan(0.005);
   expect(duration).toBe(0.5);
   expect(calls[3]).toEqual(['release', 69, 1.5]); // the earlier strike is released where the new one starts
-  expect(calls.at(-1)).toEqual(['stop']);
+  expect(calls.slice(-2)).toEqual([['cancel'], ['stop']]);
 });

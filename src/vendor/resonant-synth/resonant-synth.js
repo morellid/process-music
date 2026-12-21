@@ -1,154 +1,148 @@
-// Resonant Synth in the browser: the same C++ core as the plugin, compiled to
-// WebAssembly and run in an AudioWorklet. Schedules notes, pedal and parameter
-// changes in AudioContext time, sample-accurately. MIT.
+// Resonant Synth for the browser: the same C++ core as the plugin, compiled to
+// WebAssembly and run in an AudioWorklet. No server, no samples. MIT licence.
 //
 //   import { createResonantSynth } from './resonant-synth.js';
-//   const synth = await createResonantSynth(ctx, { params: { decay: 6, sympathetic: 0.5 } });
+//   const ctx = new AudioContext();               // create or resume it on a user gesture
+//   const synth = await createResonantSynth(ctx);
 //   synth.connect(ctx.destination);
-//   synth.play(60, 0.7, ctx.currentTime + 0.1, 1.5);   // note, velocity 0..1, time, duration (s)
+//   synth.play(60, 0.7, 0.5, ctx.currentTime + 0.1);   // note, velocity, duration, when
+//   synth.setParam('reverb_mix', 0.4);
 //
-// The context must be resumed from a user gesture before anything is heard.
+// Times are AudioContext seconds (ctx.currentTime). Omit a time to act at once.
 
-const contexts = new WeakMap(); // AudioContext -> Promise of the loaded worklet module
-const binaries = new Map(); // wasm URL -> Promise<ArrayBuffer>
-
-function loadWorklet(context, url) {
-  let p = contexts.get(context);
-  if (!p) {
-    p = context.audioWorklet.addModule(url);
-    contexts.set(context, p);
-    p.catch(() => contexts.delete(context));
-  }
-  return p;
-}
-
-function loadWasm(url) {
-  let p = binaries.get(url);
-  if (!p) {
-    p = fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`Resonant Synth: cannot load ${url} (${r.status})`);
-      return r.arrayBuffer();
-    });
-    binaries.set(url, p);
-    p.catch(() => binaries.delete(url));
-  }
-  return p;
-}
+const here = (file) => new URL(file, import.meta.url);
 
 /**
- * Creates one instrument (one engine, its own parameters) and resolves once it is ready to play.
- * options.baseUrl: where resonant-worklet.js and resonant-synth.wasm live (default: next to this file);
- * options.wasmUrl and options.workletUrl name each file directly (for bundlers that rename assets).
- * options.params: initial values by parameter id; options.maxVoices: polyphony (1..32, default 16).
+ * @param {BaseAudioContext} context
+ * @param {{wasmUrl?: string|URL, processorUrl?: string|URL, maxVoices?: number,
+ *          params?: Record<string, number>}} [options]
  */
 export async function createResonantSynth(context, options = {}) {
-  const base = new URL(options.baseUrl ?? '.', import.meta.url);
-  const [wasm] = await Promise.all([
-    loadWasm(String(options.wasmUrl ?? new URL('resonant-synth.wasm', base))),
-    loadWorklet(context, String(options.workletUrl ?? new URL('resonant-worklet.js', base))),
+  const {
+    wasmUrl = here('./resonant.wasm'),
+    processorUrl = here('./resonant-processor.js'),
+    maxVoices = 16,
+    params = {},
+  } = options;
+  const [, wasm] = await Promise.all([
+    context.audioWorklet.addModule(processorUrl),
+    fetch(wasmUrl).then((r) => {
+      if (!r.ok) throw new Error(`resonant-synth: cannot load ${wasmUrl} (${r.status})`);
+      return r.arrayBuffer();
+    }),
   ]);
   const node = new AudioWorkletNode(context, 'resonant-synth', {
     numberOfInputs: 0,
     numberOfOutputs: 1,
     outputChannelCount: [2],
-    processorOptions: { wasm, maxVoices: options.maxVoices ?? 16, params: options.params ?? {} },
+    processorOptions: { wasm, maxVoices, params },
   });
-  const params = await new Promise((resolve, reject) => {
+  const ready = await new Promise((resolve, reject) => {
+    node.onprocessorerror = () => reject(new Error('resonant-synth: the audio processor failed to start'));
     node.port.onmessage = (e) => {
-      if (e.data.type === 'ready') resolve(e.data.params);
-      else if (e.data.type === 'error') reject(new Error(`Resonant Synth: ${e.data.message}`));
+      if (e.data.type === 'ready') resolve(e.data);
     };
   });
-  node.port.onmessage = null;
-  return new ResonantSynth(context, node, params);
+  return new ResonantSynth(context, node, ready.params, maxVoices);
 }
 
 export class ResonantSynth {
-  constructor(context, node, params) {
+  constructor(context, node, params, maxVoices) {
     this.context = context;
     this.node = node;
-    /** The parameter table (ids, names, ranges, defaults) with the current values. */
+    /** Parameter table, generated from core/include/resonant/params.h. */
     this.params = params;
-    this.nextId = 0;
+    this.maxVoices = maxVoices;
+    this.activeVoices = 0;
+    /** Called with the number of sounding voices whenever it changes. */
+    this.onvoices = null;
+    this.values = Object.fromEntries(params.map((p) => [p.id, p.default]));
+    this.byId = new Map(params.map((p) => [p.id, p]));
+    this.syncs = new Map();
+    this.syncId = 0;
+    this.strikes = 0;
+    node.port.onmessage = (e) => {
+      if (e.data.type === 'voices') {
+        this.activeVoices = e.data.voices;
+        if (this.onvoices) this.onvoices(e.data.voices);
+      } else if (e.data.type === 'synced') {
+        this.syncs.get(e.data.id)?.();
+        this.syncs.delete(e.data.id);
+      }
+    };
   }
 
-  /** Strike `note` (MIDI 0..127) at `velocity` (0..1) at `time` (AudioContext seconds; 0 = now). Returns its id. */
-  noteOn(note, velocity, time = 0) {
-    const id = this.nextId++;
-    this.node.port.postMessage({ type: 'on', note, velocity, time, id });
-    return id;
+  connect(destination) { return this.node.connect(destination); }
+  disconnect() { this.node.disconnect(); }
+
+  /** Strike a note (MIDI number 0..127, velocity 0..1). */
+  noteOn(note, velocity = 0.8, time) {
+    this.#send([{ kind: 'on', note, velocity: clamp(velocity, 0, 1), time }]);
   }
 
-  /** Release `note` at `time`. With an id, only if that strike is still the latest on its key. */
-  noteOff(note, time = 0, id) {
-    this.node.port.postMessage({ type: 'off', note, time, id });
-  }
-
-  /** Note-on now or later plus its note-off; returns a function that releases it early (at a given time). */
-  play(note, velocity, time, duration) {
-    const id = this.noteOn(note, velocity, time);
-    if (duration !== undefined) this.noteOff(note, time + duration, id);
-    return (at = 0) => this.noteOff(note, at, id);
-  }
-
-  /** Sustain pedal down or up (MIDI CC64). */
-  sustain(down, time = 0) {
-    this.node.port.postMessage({ type: 'sustain', down, time });
-  }
-
-  /** Set a parameter by id (see `params`), clamped to its range by the core. */
-  setParam(id, value, time = 0) {
-    const p = this.params.find((q) => q.id === id);
-    if (!p) throw new Error(`Resonant Synth: unknown parameter ${id}`);
-    p.value = Math.min(p.max, Math.max(p.min, value));
-    this.node.port.postMessage({ type: 'param', id, value, time });
-  }
-
-  /** Forget every event still scheduled (notes, pedal, parameters). Sounding notes go on. */
-  cancelScheduled() {
-    this.node.port.postMessage({ type: 'cancel' });
-  }
-
-  /** Lift the pedal and release every note through its natural release. */
-  allNotesOff(time = 0) {
-    this.node.port.postMessage({ type: 'allNotesOff', time });
-  }
-
-  /** Stop safely: cancel what is scheduled and release what sounds. */
-  stop() {
-    this.cancelScheduled();
-    this.allNotesOff();
-  }
-
-  /** Silence at once: voices, strings and reverb tail. */
-  reset(time = 0) {
-    this.node.port.postMessage({ type: 'reset', time });
+  /** Release a note: its tail decays with the Release time. */
+  noteOff(note, time) {
+    this.#send([{ kind: 'off', note, time }]);
   }
 
   /**
-   * Resolves once the worklet has received every message sent so far. Needed only before an
-   * OfflineAudioContext starts rendering, which can outrun the messages; live playback never needs it.
+   * noteOn at `time`, noteOff `duration` seconds later. That note-off ends only this strike: if the same key is
+   * struck again before it, the later note keeps sounding. Returns a function that releases this strike early.
    */
+  play(note, velocity = 0.8, duration = 0.5, time = this.context.currentTime) {
+    const strike = this.strikes++;
+    this.#send([
+      { kind: 'on', note, velocity: clamp(velocity, 0, 1), time, strike },
+      { kind: 'off', note, time: time + duration, strike },
+    ]);
+    return (at) => this.#send([{ kind: 'off', note, time: at, strike }]);
+  }
+
+  /** Sustain pedal (MIDI CC64): while down, released notes ring on and the sympathetic strings are free. */
+  sustain(down, time) {
+    this.#send([{ kind: 'sustain', down: Boolean(down), time }]);
+  }
+
+  /** Several events in one message: [{kind:'on'|'off'|'param'|'alloff'|'sustain', note, velocity, id, value, down, time}]. */
+  schedule(events) { this.#send(events); }
+
+  /** Set a parameter by its id (see `params`); the value is clamped to its range. */
+  setParam(id, value, time) {
+    const spec = this.byId.get(id);
+    if (!spec) throw new Error(`resonant-synth: unknown parameter "${id}"`);
+    const v = clamp(Number(value), spec.min, spec.max);
+    this.values[id] = v;
+    this.#send([{ kind: 'param', id, value: v, time }]);
+  }
+
+  /** Last value set from this side (scheduled values count once sent). */
+  getParam(id) { return this.values[id]; }
+
+  /** Lift the pedal and release every sounding note: tails ring out naturally. */
+  allNotesOff(time) { this.#send([{ kind: 'alloff', time }]); }
+
+  /** Forget events scheduled and not yet played; what sounds keeps sounding. */
+  cancelScheduled() { this.node.port.postMessage({ type: 'cancel' }); }
+
+  /** Forget scheduled events and silence everything now, reverb tail included. */
+  panic() { this.node.port.postMessage({ type: 'panic' }); }
+
+  /** Resolves once the audio thread has received everything sent so far
+   *  (useful before OfflineAudioContext.startRendering()). */
   sync() {
-    const token = Math.random();
+    const id = ++this.syncId;
     return new Promise((resolve) => {
-      const listener = (e) => {
-        if (e.data.type === 'synced' && e.data.token === token) {
-          this.node.port.removeEventListener('message', listener);
-          resolve();
-        }
-      };
-      this.node.port.addEventListener('message', listener);
-      this.node.port.start();
-      this.node.port.postMessage({ type: 'sync', token });
+      this.syncs.set(id, resolve);
+      this.node.port.postMessage({ type: 'sync', id });
     });
   }
 
-  connect(destination) {
-    return this.node.connect(destination);
-  }
-
-  disconnect() {
+  dispose() {
+    this.node.port.postMessage({ type: 'dispose' });
     this.node.disconnect();
   }
+
+  #send(events) { this.node.port.postMessage({ type: 'events', events }); }
 }
+
+function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
