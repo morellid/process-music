@@ -9,7 +9,9 @@ const LANES = ['pattern', 'canon', 'doubling', 'pulse', 'breath', 'bass'] as con
 const PAST = 8; // seconds shown before now
 const FUTURE = 2; // seconds of already scheduled notes shown after now
 const COLOURS: Record<InstrumentName, string> = {
-  piano: '#2f4b5c', marimba: '#b5533c', vibraphone: '#4f8a76', 'resonant piano': '#3d3a78', 'resonant chime': '#8a7a2c',
+  piano: '#2f4b5c', marimba: '#b5533c', vibraphone: '#4f8a76',
+  'resonant voice': '#6a4f8f', 'resonant piano': '#3d3a78', 'resonant felt': '#5c4a3d',
+  'resonant chime': '#8a7a2c', 'resonant glass': '#3d7f8a', 'resonant harp': '#8a4f5c',
 };
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = (m: number) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`;

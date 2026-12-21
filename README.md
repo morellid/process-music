@@ -50,7 +50,7 @@ Each piece is a mechanism: a melodic **M voice** moves stepwise around a central
 - **Phrase process.** Phrases grow (1, 2 ... n notes), shrink, rise and fall (an arch), or stay fixed. Every phrase ends on a longer note and a breath.
 - **T voice.** The 1st or 2nd triad note above, below, or alternating.
 - **Mensuration canon.** The same line at once in two or three voices at proportional speeds (1:2, 1:3, 1:4, 1:2:4), each slower voice an octave lower, as in *Cantus*. Faster voices repeat the line, so all voices finish together on a tonic chord.
-- **Sound.** Pärt's writing in C418's sound world: most pieces play on [Resonant Synth](https://github.com/morellid/resonant-synth), an original struck instrument synthesised in the page, as a *resonant piano* or a *resonant chime*. The sustain pedal is held through each piece, so its sympathetic strings keep the triad ringing under the moving line, and lifted when the last chord ends. The sampled piano, vibraphone and marimba remain as other colours (**M on**, **T on**, **pedal** in Next piece).
+- **Sound.** Pärt's writing in C418's sound world: most pieces play on [Resonant Synth](https://github.com/morellid/resonant-synth), an original struck instrument synthesised in the page. Its patches come in two families, singing ones for the M voices (*voice*, *piano*, *felt*) and struck ones for the T voices (*chime*, *glass*, *harp*), all nearly harmonic so the triad stays clear; in a canon each voice gets its own patch, so the voices can be told apart. The sustain pedal is held through each piece, so its sympathetic strings keep the triad ringing under the moving line, and lifted when the last chord ends. The sampled piano, vibraphone and marimba remain as other colours (**M on**, **T on**, **pedal** in Next piece).
 - **Fixed form.** Every load composes a random piece of about one to four minutes, shown whole with a playhead. Nothing changes it while it plays: the controls shape the *next* piece, which follows after a short silence (or at once, with "Next piece now").
 
 ### Download the score or play it into a MIDI instrument
@@ -90,7 +90,7 @@ Samples are loaded at runtime from the [smpldsnds](https://github.com/smpldsnds)
 
 - Piano: [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), Steinway samples released into the public domain by Akai.
 - Marimba and vibraphone: [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
-- Resonant piano and chime: [Resonant Synth](https://github.com/morellid/resonant-synth), synthesised, no samples; its core and Web build are MIT.
+- Resonant voice, piano, felt, chime, glass and harp: [Resonant Synth](https://github.com/morellid/resonant-synth), synthesised, no samples; its core and Web build are MIT.
 
 ## License
 
