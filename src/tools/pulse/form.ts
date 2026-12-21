@@ -1,7 +1,7 @@
 // Form director (D5b): keeps information flowing, spending a budget of bits per change.
 // build -> sustain (rich, repetitive) -> release -> turn (sparse, the change) -> build ...
 import { emptyModel, listen, ASPECTS, type Aspect, type Info, type Model } from '../../runtime/information';
-import { INSTRUMENTS, LAYERS, SOLO_PIANO, type InstrumentName } from '../../runtime/routing';
+import { INSTRUMENTS, LAYERS, SAMPLED, SOLO_PIANO, type InstrumentName } from '../../runtime/routing';
 import type { NoteEvent } from '../../runtime/types';
 import type { Device } from './devices';
 import { applyDevices } from './devices';
@@ -294,7 +294,7 @@ function turn(aspect: Changeable, targets: Targets, state: PulseState, piece: Pi
     }
     case 'timbre': {
       // Same structure, new colour: one sounding layer moves to another allowed instrument.
-      const allowed = scope.instruments?.length ? scope.instruments : (Object.keys(INSTRUMENTS) as InstrumentName[]);
+      const allowed = scope.instruments?.length ? scope.instruments : SAMPLED;
       const current = targets.orchestration ?? SOLO_PIANO;
       // An instrument may take a layer only if its range reaches the layer's register (folding at most an octave).
       const fits = (i: InstrumentName, layer: string) => INSTRUMENTS[i].range[0] <= (LAYER_LOWEST[layer] ?? 60) + 12;

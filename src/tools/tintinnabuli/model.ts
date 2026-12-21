@@ -21,6 +21,7 @@ export type Spec = {
   speeds: number[]; // mensuration canon: one M+T pair per speed; 1 is the fastest (one note per unit)
   t: TVoice;
   instruments: { m: InstrumentName; t: InstrumentName };
+  pedal: boolean; // sustain pedal held through the whole piece, lifted at its end (heard on Resonant Synth instruments)
   unitsPerMinute: number; // tempo of the fastest voice
 };
 

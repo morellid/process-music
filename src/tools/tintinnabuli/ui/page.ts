@@ -34,7 +34,12 @@ const scheduled = new ScheduledGates();
 let pausePending = false;
 const liveMidi = createMidiOutputControl(ctx, SCORE_VOICES, () => scheduled.notes, () => player.playing && !pausePending);
 player.onTick = liveMidi.tick;
-player.onScheduledCycle = () => scheduled.prune(midiAudioTime(ctx, performance.now()));
+/** Audio time of the cycle being scheduled: the director places the pedal against it. */
+let cycleTime = 0;
+player.onScheduledCycle = (time) => {
+  cycleTime = time;
+  scheduled.prune(midiAudioTime(ctx, performance.now()));
+};
 output.onScheduledNote = (note, voice, retriggerTime) => scheduled.note(note, voice, retriggerTime);
 
 function stopPlayback() {
@@ -54,10 +59,15 @@ function takeNext(): Piece {
 // Between pieces is the only moment anything changes (D6). When the silence after a piece begins, the following
 // piece is composed and routed (its samples were preloaded while the controls showed it); when the silence ends, it starts.
 // Notes already scheduled keep the instrument they were scheduled on, so routing early never recolours the old piece.
+// The pedal is part of the performance of each piece: down with its first note, up when its last chord ends, so the
+// sympathetic strings of a Resonant instrument ring through the piece and its tail fades in the silence after it.
 const between: Director<TintiState, Piece, Record<string, never>> = {
   hear(state, _events, _targets, piece) {
+    const cycleSeconds = (60 / piece.pulsesPerMinute) * piece.cycleLength;
+    if (elapsed(state, piece) === piece.cycleLength && piece.composition.spec.pedal) output.pedal(true, cycleTime);
     if (elapsed(state, piece) < piece.composition.length) return undefined;
     if (!upcoming) {
+      output.pedal(false, cycleTime + cycleSeconds);
       upcoming = takeNext();
       output.route(routingFor(upcoming.composition)).catch(() => {}); // on failure the old routing (or piano) plays
     }
@@ -129,6 +139,7 @@ const fields = [
   range('tempo', 40, 120, () => next.unitsPerMinute, (unitsPerMinute) => { next = { ...next, unitsPerMinute }; }, (v) => `${v}/min`),
   select('M on', instruments, () => next.instruments.m, (m) => { next = { ...next, instruments: { ...next.instruments, m } }; }),
   select('T on', instruments, () => next.instruments.t, (t) => { next = { ...next, instruments: { ...next.instruments, t } }; }),
+  select('pedal', [[true, 'through the piece'], [false, 'off']], () => next.pedal, (pedal) => { next = { ...next, pedal }; }),
 ];
 const keepBox = el('input', { type: 'checkbox' });
 keepBox.onchange = () => { keep = keepBox.checked; };

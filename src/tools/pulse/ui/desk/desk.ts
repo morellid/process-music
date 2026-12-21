@@ -2,7 +2,7 @@
 // player.edit (heard next cycle), targets through player.steer (reached gradually).
 // Importing this module builds the page and exports `desk`, the control surface for outside controllers.
 import './style.css';
-import { ENSEMBLE, EnsembleOutput, INSTRUMENTS, SOLO_PIANO, type InstrumentName, type Routing } from '../../../../runtime/ensemble-output';
+import { ENSEMBLE, EnsembleOutput, INSTRUMENTS, SAMPLED, SOLO_PIANO, type InstrumentName, type Routing } from '../../../../runtime/ensemble-output';
 import { ASPECTS } from '../../../../runtime/information';
 import type { Command, Desk, Snapshot } from '../../control';
 import { Player, type Director } from '../../../../runtime/player';
@@ -243,7 +243,7 @@ $('desk').append(
       bare(KEY_OPTIONS, () => scope().keys[0], (lo) => setScope({ keys: [Math.min(lo, scope().keys[1]), scope().keys[1]] })), ' to ',
       bare(KEY_OPTIONS, () => scope().keys[1], (hi) => setScope({ keys: [scope().keys[0], Math.max(hi, scope().keys[0])] })))),
     toggles('turns may change', CHANGEABLE, () => scope().aspects, (aspects) => setScope({ aspects: aspects as Changeable[] })),
-    toggles('timbre uses', Object.keys(INSTRUMENTS) as InstrumentName[], () => scope().instruments ?? (Object.keys(INSTRUMENTS) as InstrumentName[]),
+    toggles('timbre uses', Object.keys(INSTRUMENTS) as InstrumentName[], () => scope().instruments ?? SAMPLED,
       (instruments) => setScope({ instruments })),
   ),
   group('slow modulation of the form',

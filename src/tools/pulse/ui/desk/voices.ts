@@ -8,7 +8,9 @@ type Note = ScheduledNote & { instrument: InstrumentName };
 const LANES = ['pattern', 'canon', 'doubling', 'pulse', 'breath', 'bass'] as const;
 const PAST = 8; // seconds shown before now
 const FUTURE = 2; // seconds of already scheduled notes shown after now
-const COLOURS: Record<InstrumentName, string> = { piano: '#2f4b5c', marimba: '#b5533c', vibraphone: '#4f8a76' };
+const COLOURS: Record<InstrumentName, string> = {
+  piano: '#2f4b5c', marimba: '#b5533c', vibraphone: '#4f8a76', 'resonant piano': '#3d3a78', 'resonant chime': '#8a7a2c',
+};
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = (m: number) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`;
 

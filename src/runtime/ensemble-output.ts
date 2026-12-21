@@ -2,11 +2,17 @@ import { Mallet, Reverb, Sampler, Scheduler, SplendidGrandPiano } from 'smplr';
 import type { Output, ScheduledNote } from './types';
 import { vcslPreset } from './vcsl-crossfade';
 import { INSTRUMENTS, type InstrumentName, type Routing } from './routing';
+import { resonantInstrument } from './resonant-output';
 
-export { ENSEMBLE, INSTRUMENTS, SOLO_PIANO, type InstrumentName, type Routing } from './routing';
+export { ENSEMBLE, INSTRUMENTS, SAMPLED, SOLO_PIANO, type InstrumentName, type Routing } from './routing';
 
-type Smplr = Pick<ReturnType<typeof SplendidGrandPiano>, 'start' | 'stop' | 'output'>;
-type Loaded = { inst: Smplr; ready: Promise<unknown> };
+/** What a layer plays on: a smplr instrument, or a Resonant Synth (which also has a pedal). */
+type Instrument = {
+  start(options: { note: number; velocity: number; time: number; duration?: number; ampRelease?: number }): (time?: number) => void;
+  stop(): void;
+  pedal?(down: boolean, time: number): void;
+};
+type Loaded = { inst: Instrument; ready: Promise<unknown> };
 
 export const fold = (midi: number, [lo, hi]: readonly [number, number]) => {
   let m = midi;
@@ -62,9 +68,14 @@ export class EnsembleOutput implements Output {
     trim.gain.value = 10 ** (INSTRUMENTS[name].gainDb / 20);
     trim.connect(this.destination);
     const options = { destination: trim, scheduler: this.scheduler };
+    const spec = INSTRUMENTS[name];
     let loaded: Loaded;
-    if (name === 'marimba') {
+    if ('resonant' in spec) {
+      // Synthesised: its own reverb is part of the patch, so no send to the shared one.
+      loaded = resonantInstrument(this.context, trim, spec.resonant);
+    } else if (name === 'marimba') {
       const inst = Sampler(this.context, { ...options, buffers: {} });
+      inst.output.addEffect('reverb', this.reverb, 0.25);
       // Reload only after the initial (empty) load has finished: smplr applies loads in the order they finish,
       // so an empty load landing after the preset left the marimba loaded but silent.
       loaded = {
@@ -74,9 +85,9 @@ export class EnsembleOutput implements Output {
       };
     } else {
       const inst = name === 'piano' ? SplendidGrandPiano(this.context, options) : Mallet(this.context, { ...options, instrument: 'Vibraphone - Soft Mallets' });
+      inst.output.addEffect('reverb', this.reverb, name === 'piano' ? 0.15 : 0.25);
       loaded = { inst, ready: inst.ready };
     }
-    loaded.inst.output.addEffect('reverb', this.reverb, name === 'piano' ? 0.15 : 0.25);
     loaded.ready = loaded.ready.catch((error: unknown) => {
       this.loaded.delete(name); // allow a retry
       throw error;
@@ -103,7 +114,12 @@ export class EnsembleOutput implements Output {
     this.onScheduledNote?.({ midi: note, velocity: performedVelocity, time: performedTime, duration, layer }, key, time);
   }
 
-  /** Cuts sounding voices and those already scheduled for the future. */
+  /** Sustain pedal on every loaded instrument that has one (the sample libraries have none). */
+  pedal(down: boolean, time: number) {
+    for (const { inst } of this.loaded.values()) inst.pedal?.(down, time);
+  }
+
+  /** Cuts sounding voices and those already scheduled for the future (Resonant Synth: releases them, lifting the pedal). */
   stopAll() {
     this.scheduler.stop();
     for (const { inst } of this.loaded.values()) inst.stop();

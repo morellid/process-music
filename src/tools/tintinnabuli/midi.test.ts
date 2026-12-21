@@ -8,7 +8,7 @@ import type { Spec } from './model';
 const spec: Spec = {
   key: 0, minor: false, centreOctave: 5, process: { kind: 'additive', n: 2 },
   modes: [1, 3], breath: 2, speeds: [1, 2, 4], t: { side: 'superior', position: 1 },
-  instruments: { m: 'piano', t: 'piano' }, unitsPerMinute: 84,
+  instruments: { m: 'piano', t: 'piano' }, pedal: true, unitsPerMinute: 84,
 };
 
 test('exports every composed note exactly, with staggered canon entries and an eight-unit final chord', () => {

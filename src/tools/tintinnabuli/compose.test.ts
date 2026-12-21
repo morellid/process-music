@@ -128,4 +128,15 @@ describe('review findings', () => {
       }
     }
   });
+
+  test('random pieces mostly play on Resonant Synth, keep one sound world and hold the pedal', () => {
+    const specs = seeds.map(randomSpec);
+    const resonant = specs.filter((s) => 'resonant' in INSTRUMENTS[s.instruments.m] && 'resonant' in INSTRUMENTS[s.instruments.t]);
+    expect(resonant.length / specs.length).toBeGreaterThan(0.6);
+    expect(specs.every((s) => s.pedal)).toBe(true);
+    for (const spec of resonant) {
+      // A Resonant voice out of its range falls back to the Resonant piano, never to the sampled one.
+      for (const inst of Object.values(routingFor(compose(spec)))) expect('resonant' in INSTRUMENTS[inst]).toBe(true);
+    }
+  });
 });
