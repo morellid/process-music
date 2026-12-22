@@ -10,7 +10,7 @@ vi.mock('smplr', () => {
   const inst = () => ({ start: (options: unknown) => { starts(options); return cuts; }, stop: () => {}, output: { addEffect: () => {} } });
   return {
     Scheduler: () => ({ stop: () => {} }),
-    Reverb: () => ({}),
+    Reverb: () => ({ input: {}, connect: () => {}, ready: async () => {}, getParam: () => undefined }),
     SplendidGrandPiano: () => ({ ...inst(), ready: Promise.resolve() }),
     Mallet: () => ({ ...inst(), ready: Promise.resolve() }),
     Sampler: () => {

@@ -59,6 +59,10 @@ Each piece is a mechanism: a melodic **M voice** moves stepwise around a central
 
 For external instruments, use **Enable MIDI output** and select a port as in Pulse. Live output uses the played notes and stable channels **M1/T1 = 1/2**, **M2/T2 = 3/4**, and **M3/T3 = 5/6**, the same channels as the named tracks in the file. **Pause**, **Stop** and **Next piece now** release the notes Tintinnabuli has sent and cancel pending sends.
 
+## Reverb
+
+Each page has one reverb that all its instruments share, with two sliders: **reverb** (how much, down to off) and **reverb length** (1 to 12 seconds). They sit beside the volume. Changes are heard at once and kept in the browser. In Tintinnabuli it adds to the reverb each Resonant Synth instrument already has, which stays under **Instrument controls** and fades out with the slider's lower half, so off is dry.
+
 ## Under the hood
 
 Runs entirely in the browser: TypeScript, Vite, Web Audio, [smplr](https://github.com/danigb/smplr) for the sampled instruments and [Resonant Synth](https://github.com/morellid/resonant-synth) (its C++ core as about 40 KB of WebAssembly in an AudioWorklet, vendored in `src/vendor/resonant-synth/`) for the synthesised ones. Playback is scheduled ahead on a Worker clock, so it keeps playing in a background tab.

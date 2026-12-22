@@ -16,6 +16,7 @@ import { MidiCapture } from '../../midi';
 import { midiAudioTime } from '../../../../runtime/live-midi';
 import { createMidiOutputControl } from '../../../../runtime/midi-output-control';
 import { mountStudio } from '../../../../runtime/studio-shell';
+import { createRoomControl } from '../../../../runtime/reverb';
 import { LAYERS } from '../../../../runtime/routing';
 import { keyName, name, sameStep, type Cell, type Step } from '../../../../runtime/theory';
 
@@ -79,6 +80,8 @@ const header = el('header', {},
   el('span', { id: 'midi-status', role: 'status' }),
   ...liveMidi.elements,
   el('label', { className: 'volume' }, 'volume ', el('input', { id: 'volume', type: 'range', min: '0', max: '1', step: '0.01' })),
+  // Shorter than Tintinnabuli's, so the repeated notes stay distinct.
+  ...createRoomControl(output, 'pulse.reverb', { amount: 0.75, seconds: 3 }),
   el('button', { id: 'regenerate', textContent: 'New scenario', title: 'new pattern, build order, chords and key; the music morphs into it note by note' }),
   el('nav', { className: 'views' }, el('button', { id: 'view-desk', className: 'active', textContent: 'Desk' }), el('button', { id: 'view-voices', textContent: 'Voices' })),
   el('span', { id: 'status', textContent: 'stopped' }),

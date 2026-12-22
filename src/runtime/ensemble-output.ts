@@ -3,6 +3,7 @@ import type { Output, ScheduledNote } from './types';
 import { vcslPreset } from './vcsl-crossfade';
 import { INSTRUMENTS, type InstrumentName, type Routing } from './routing';
 import { resonantInstrument, type ResonantInstrument } from './resonant-output';
+import { decayFor, ownReverb, sendGain, type Room } from './reverb';
 import type { ParamSpec } from '../vendor/resonant-synth/resonant-synth.js';
 
 export { ENSEMBLE, INSTRUMENTS, SAMPLED, SOLO_PIANO, type InstrumentName, type Routing } from './routing';
@@ -33,6 +34,10 @@ export const fold = (midi: number, [lo, hi]: readonly [number, number]) => {
 export class EnsembleOutput implements Output {
   private scheduler: ReturnType<typeof Scheduler>;
   private reverb: ReturnType<typeof Reverb>;
+  /** Every instrument feeds the one reverb through this, after its trim. */
+  private send: GainNode;
+  /** Until the page sets its own (setRoom). */
+  private room: Room = { amount: 0.5, seconds: 4 };
   private loaded = new Map<InstrumentName, Loaded>();
   private sounding = new Map<string, (time?: number) => void>();
   private request = 0;
@@ -46,7 +51,41 @@ export class EnsembleOutput implements Output {
   constructor(private context: AudioContext, private destination: AudioNode, routing: Routing) {
     this.scheduler = Scheduler(context, { lookaheadMs: 10_000 });
     this.reverb = Reverb(context);
+    // Into the page's master, not smplr's default (the speakers), which the volume control does not reach.
+    this.reverb.connect(destination);
+    this.send = context.createGain();
+    this.send.gain.value = sendGain(this.room.amount);
+    this.send.connect(this.reverb.input);
+    // Parameters exist only once the reverb's worklet has loaded; if it can't, the instruments play dry.
+    this.reverb.ready().then(() => {
+      // Darker than smplr's defaults: the highs go first, as in a real room.
+      this.setReverbParam('bandwidth', 0.6);
+      this.setReverbParam('damping', 0.25);
+      this.setReverbParam('preDelay', 0.02 * context.sampleRate);
+      this.setReverbParam('decay', decayFor(this.room.seconds));
+    }, () => {});
     this.ready = this.route(routing);
+  }
+
+  private setReverbParam(name: 'bandwidth' | 'damping' | 'preDelay' | 'decay', value: number) {
+    this.reverb.getParam(name)?.setValueAtTime(value, this.context.currentTime);
+  }
+
+  /** How much reverb, and how long: heard at once, on what is ringing too. */
+  setRoom(room: Room) {
+    this.room = room;
+    this.send.gain.setTargetAtTime(sendGain(room.amount), this.context.currentTime, 0.05);
+    this.setReverbParam('decay', decayFor(room.seconds));
+    for (const [name, { inst }] of this.loaded) {
+      const mix = this.sentPatch(name).reverb_mix;
+      if (mix !== undefined) inst.setParam?.('reverb_mix', mix);
+    }
+  }
+
+  /** What a Resonant synth is actually given: its patch, with its own reverb fading out as the room does. */
+  private sentPatch(name: InstrumentName): Record<string, number> {
+    const patch = this.resonantPatch(name);
+    return patch.reverb_mix === undefined ? patch : { ...patch, reverb_mix: ownReverb(patch.reverb_mix, this.room.amount) };
   }
 
   /**
@@ -72,15 +111,23 @@ export class EnsembleOutput implements Output {
     const trim = this.context.createGain();
     trim.gain.value = 10 ** (INSTRUMENTS[name].gainDb / 20);
     trim.connect(this.destination);
+    trim.connect(this.send);
     const options = { destination: trim, scheduler: this.scheduler };
     const spec = INSTRUMENTS[name];
     let loaded: Loaded;
     if ('resonant' in spec) {
-      // Synthesised: its own reverb is part of the patch, so no send to the shared one.
-      loaded = resonantInstrument(this.context, trim, { ...spec.resonant, ...this.edits.get(name) });
+      // Synthesised: its own reverb (reverb_mix) is part of the patch; the shared room comes on top.
+      const created = this.sentPatch(name);
+      const synth = resonantInstrument(this.context, trim, created);
+      loaded = {
+        inst: synth.inst,
+        // A synth ignores changes until it has loaded: once it has, send it what changed meanwhile.
+        ready: synth.ready.then(() => {
+          for (const [id, value] of Object.entries(this.sentPatch(name))) if (created[id] !== value) synth.inst.setParam(id, value);
+        }),
+      };
     } else if (name === 'marimba') {
       const inst = Sampler(this.context, { ...options, buffers: {} });
-      inst.output.addEffect('reverb', this.reverb, 0.25);
       // Reload only after the initial (empty) load has finished: smplr applies loads in the order they finish,
       // so an empty load landing after the preset left the marimba loaded but silent.
       loaded = {
@@ -90,7 +137,6 @@ export class EnsembleOutput implements Output {
       };
     } else {
       const inst = name === 'piano' ? SplendidGrandPiano(this.context, options) : Mallet(this.context, { ...options, instrument: 'Vibraphone - Soft Mallets' });
-      inst.output.addEffect('reverb', this.reverb, name === 'piano' ? 0.15 : 0.25);
       loaded = { inst, ready: inst.ready };
     }
     loaded.ready = loaded.ready.catch((error: unknown) => {
@@ -129,7 +175,7 @@ export class EnsembleOutput implements Output {
   setResonantParam(name: InstrumentName, id: string, value: number) {
     if (!('resonant' in INSTRUMENTS[name])) return;
     this.edits.set(name, { ...this.edits.get(name), [id]: value });
-    this.loaded.get(name)?.inst.setParam?.(id, value);
+    this.loaded.get(name)?.inst.setParam?.(id, this.sentPatch(name)[id]!);
   }
 
   /** Back to the instrument's preset. */
@@ -138,11 +184,10 @@ export class EnsembleOutput implements Output {
     if (!('resonant' in spec)) return;
     const edited = this.edits.get(name) ?? {};
     this.edits.delete(name);
-    const preset: Record<string, number> = spec.resonant;
     // Ids the preset leaves out go back to the synth's own default.
     const defaults = Object.fromEntries(this.loaded.get(name)?.inst.params?.().map((p) => [p.id, p.default]) ?? []);
     for (const id of Object.keys(edited)) {
-      const value = preset[id] ?? defaults[id];
+      const value = this.sentPatch(name)[id] ?? defaults[id];
       if (value !== undefined) this.loaded.get(name)?.inst.setParam?.(id, value);
     }
   }

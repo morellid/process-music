@@ -243,6 +243,17 @@ Research and headless test (2026-11-06, `@strudel/core` 1.2.6): its pattern mode
 
 Composition never touches audio; we own the AudioContext and a master node, so an AudioWorklet can be inserted later.
 
+## D8b - One reverb per page (2026-12-22)
+
+Davide asked for reverb on both pages. smplr's Dattorro reverb was already there at a fixed low level on the sampled instruments only (about 1.9 s), wired straight to the speakers, so the volume slider did not reach it: at volume 0 Pulse still sounded at -43 dBFS. Now `EnsembleOutput` sends every instrument, after its trim, to that one reverb, which goes into the page's master.
+
+- **Two controls:** amount and length (`src/runtime/reverb.ts`), at once and per page in localStorage. They are the room, not the composition, so they act on the piece playing (as D6b's instrument controls do).
+- **Darker than smplr's defaults** (bandwidth 0.6, damping 0.25, 20 ms pre-delay), after Davide's "prima era più caldo" on Tintinnabuli.
+- **Defaults:** Pulse 75%, 3 s, shorter so the repeated notes stay distinct; Tintinnabuli 50%, 5 s, on top of the Resonant patches' own reverb.
+- **Off is dry everywhere:** below 50% the slider also fades each Resonant patch's own `reverb_mix` (idea from PR #17, which scaled the existing reverbs instead of adding a room). The instrument controls keep showing the patch's own value.
+- **Fixed, found in PR #17:** a Resonant synth still loading ignored parameter changes, so stored sound edits could miss the first piece. They are now sent once it is ready.
+- **Not checked:** the defaults by ear, and Pulse's level with the real samples (measured with a stand-in tone, the sample host being unreachable from the build machine).
+
 ## Build order
 
 1. Runtime: stepper contract, Worker-clock scheduler, smplr output with pedal, command API, decisions log. Hidden-tab test.
