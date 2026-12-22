@@ -19,7 +19,7 @@ vi.mock('../vendor/resonant-synth/resonant-synth.js', () => ({
     };
   },
 }));
-vi.mock('smplr', () => ({ Scheduler: () => ({ stop: () => {} }), Reverb: () => ({}) }));
+vi.mock('smplr', () => ({ Scheduler: () => ({ stop: () => {} }), Reverb: () => ({ input: {}, connect: () => {}, ready: async () => {}, getParam: () => undefined }) }));
 
 test('a layer routed to a Resonant instrument plays on the synth, with its patch, pedal and a clean stop', async () => {
   const { EnsembleOutput, INSTRUMENTS } = await import('./ensemble-output');
@@ -64,4 +64,24 @@ test('instrument controls: a change reaches the loaded synth and later ones; res
   expect(calls.at(-1)).toEqual(['set', 'hardness', INSTRUMENTS['resonant voice'].resonant.hardness]);
   expect(out.resonantPatch('resonant voice')).toEqual(INSTRUMENTS['resonant voice'].resonant);
   expect((await out.resonantParams()).map((p) => p.id)).toEqual(['hardness', 'decay']);
+});
+
+test('reverb off is dry on a Resonant instrument too, even when set while its synth is still loading', async () => {
+  const { EnsembleOutput, INSTRUMENTS } = await import('./ensemble-output');
+  const fakeNode = { connect: () => {}, gain: { value: 1, setTargetAtTime: () => {} } };
+  const context = { createGain: () => ({ ...fakeNode }) } as unknown as AudioContext;
+  calls.length = 0;
+  const out = new EnsembleOutput(context, fakeNode as unknown as AudioNode, { T1: 'resonant chime' });
+  out.setRoom({ amount: 0, seconds: 4 }); // as the page does at startup, before the synth has loaded
+  out.setResonantParam('resonant chime', 'decay', 2);
+  await out.ready;
+  expect(calls).toContainEqual(['set', 'reverb_mix', 0]);
+  expect(calls).toContainEqual(['set', 'decay', 2]);
+
+  out.setRoom({ amount: 0.8, seconds: 4 });
+  expect(calls.at(-1)).toEqual(['set', 'reverb_mix', INSTRUMENTS['resonant chime'].resonant.reverb_mix]);
+  out.setRoom({ amount: 0, seconds: 4 });
+  out.setResonantParam('resonant chime', 'reverb_mix', 1);
+  expect(calls.at(-1)).toEqual(['set', 'reverb_mix', 0]);
+  expect(out.resonantPatch('resonant chime').reverb_mix).toBe(1); // the controls show the patch's own value
 });

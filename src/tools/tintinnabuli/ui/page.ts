@@ -6,6 +6,7 @@ import { Player, type Director } from '../../../runtime/player';
 import { midiAudioTime } from '../../../runtime/live-midi';
 import { createMidiOutputControl } from '../../../runtime/midi-output-control';
 import { mountStudio } from '../../../runtime/studio-shell';
+import { createRoomControl } from '../../../runtime/reverb';
 import { ScheduledGates } from '../../../runtime/scheduled-gates';
 import { compose, describe, randomSpec, routingFor, tonicName, type Composition } from '../compose';
 import { CYCLE, elapsed, finished, initialState, step, type Piece, type TintiState } from '../engine';
@@ -104,7 +105,7 @@ soundsToggle.setAttribute('aria-controls', 'sound-controls');
 const synthLink = el('a', { href: 'https://morellid.github.io/resonant-synth/', textContent: 'Resonant Synth' });
 
 mountStudio(
-  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, saveMidi, ...liveMidi.elements, status),
+  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), ...createRoomControl(output, 'tintinnabuli.reverb', { amount: 0.5, seconds: 5 }), nextButton, saveMidi, ...liveMidi.elements, status),
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
       el('p', { className: 'muted', textContent: 'Each colour is one voice of the canon: the melodic M voice solid, its T voice (notes of the tonic triad) lighter. The form is fixed before the first note.' })),
