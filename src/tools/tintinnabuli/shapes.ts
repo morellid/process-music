@@ -1,6 +1,6 @@
 // The shape of the melody as one choice (D6c): how long each phrase is and which way it walks, together.
 // Ten named shapes are offered first; the other combinations stay reachable. The ids and names are shared with
-// Tintinnabuli Arp (plugin/Shapes.h there): change them in both.
+// Tintinnabuli Arp (core/include/tinti/shapes.h there): change them in both.
 import { MODE_CYCLES, PROCESSES, type Mode, type Process, type TVoice } from './model';
 
 export type Shape = { name: string; kind: Process['kind']; modes: Mode[] };
