@@ -21,10 +21,12 @@ vi.mock('smplr', () => {
     Mallet: () => inst('vibraphone'),
   };
 });
+let loadMs = 0; // how long a synth takes to load (the real one fetches a wasm module and a worklet)
 vi.mock('../vendor/resonant-synth/resonant-synth.js', () => ({
   createResonantSynth: async (_ctx: unknown, options: { params: Record<string, number> }) => {
     const params = { ...options.params };
     synthParams.push(params);
+    await new Promise((r) => setTimeout(r, loadMs));
     return { connect: () => {}, setParam: (id: string, v: number) => { params[id] = v; }, params: [] };
   },
 }));
@@ -70,4 +72,20 @@ test('the amount also applies to instruments that load later, and to a reverb mi
   out.setResonantParam('resonant glass', 'reverb_mix', 0.8);
   expect(synthParams[1]!.reverb_mix).toBe(1); // 1.2, capped
   expect(out.resonantPatch('resonant glass').reverb_mix).toBe(0.8); // the controls still show the patch's own value
+});
+
+test('an amount set while a synth is still loading reaches it once it has loaded (the page sets the stored one at startup)', async () => {
+  const { EnsembleOutput } = await import('./ensemble-output');
+  const node = { connect: () => {}, gain: { value: 1 } };
+  const context = { createGain: () => ({ ...node }) } as unknown as AudioContext;
+  synthParams.length = 0;
+  loadMs = 10;
+  try {
+    const out = new EnsembleOutput(context, node as unknown as AudioNode, { a: 'resonant chime' });
+    out.setReverb(0);
+    out.setResonantParam('resonant chime', 'decay', 2);
+    await out.ready;
+    expect(synthParams[0]!.reverb_mix).toBe(0);
+    expect(synthParams[0]!.decay).toBe(2);
+  } finally { loadMs = 0; }
 });

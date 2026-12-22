@@ -83,7 +83,18 @@ export class EnsembleOutput implements Output {
     if ('resonant' in spec) {
       // Synthesised: its own reverb is part of the patch, so no send to the shared one.
       const patch: Record<string, number> = { ...spec.resonant, ...this.edits.get(name) };
-      loaded = resonantInstrument(this.context, trim, { ...patch, reverb_mix: this.scaled(patch.reverb_mix ?? 0) });
+      const created: Record<string, number> = { ...patch, reverb_mix: this.scaled(patch.reverb_mix ?? 0) };
+      const synth = resonantInstrument(this.context, trim, created);
+      // A synth ignores changes until it has loaded: once it has, send it what changed meanwhile.
+      loaded = {
+        inst: synth.inst,
+        ready: synth.ready.then(() => {
+          const now = this.resonantPatch(name);
+          for (const [id, value] of Object.entries({ ...now, reverb_mix: this.scaled(now.reverb_mix ?? 0) })) {
+            if (created[id] !== value) synth.inst.setParam(id, value);
+          }
+        }),
+      };
     } else if (name === 'marimba') {
       const inst = Sampler(this.context, { ...options, buffers: {} });
       this.send(inst.output, 0.25);
