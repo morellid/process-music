@@ -35,8 +35,8 @@ test('a layer routed to a Resonant instrument plays on the synth, with its patch
   expect(calls[1]).toEqual(['sustain', true, 1]);
   const [, note, velocity, time, duration] = calls[2] as number[];
   expect(note).toBe(69);
-  expect(velocity).toBeGreaterThan(61 / 127); // MIDI velocity to 0..1, humanised by at most 3
-  expect(velocity).toBeLessThan(67 / 127);
+  expect(velocity).toBeGreaterThanOrEqual(61 / 127); // MIDI velocity to 0..1, humanised by at most 3
+  expect(velocity).toBeLessThanOrEqual(67 / 127);
   expect(Math.abs(time! - 1)).toBeLessThan(0.005);
   expect(duration).toBe(0.5);
   expect(calls[3]).toEqual(['release', 69, 1.5]); // the earlier strike is released where the new one starts
