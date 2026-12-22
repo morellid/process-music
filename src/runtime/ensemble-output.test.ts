@@ -7,10 +7,10 @@ const starts = vi.fn();
 const cuts = vi.fn();
 vi.mock('smplr', () => {
   const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const inst = () => ({ start: (options: unknown) => { starts(options); return cuts; }, stop: () => {}, output: { addEffect: () => {} } });
+  const inst = () => ({ start: (options: unknown) => { starts(options); return cuts; }, stop: () => {}, output: { addEffect: () => {}, setEffectMix: () => {} } });
   return {
     Scheduler: () => ({ stop: () => {} }),
-    Reverb: () => ({}),
+    Reverb: () => ({ connect: () => {} }),
     SplendidGrandPiano: () => ({ ...inst(), ready: Promise.resolve() }),
     Mallet: () => ({ ...inst(), ready: Promise.resolve() }),
     Sampler: () => {

@@ -79,6 +79,7 @@ const header = el('header', {},
   el('span', { id: 'midi-status', role: 'status' }),
   ...liveMidi.elements,
   el('label', { className: 'volume' }, 'volume ', el('input', { id: 'volume', type: 'range', min: '0', max: '1', step: '0.01' })),
+  el('label', { className: 'volume' }, 'reverb ', el('input', { id: 'reverb', type: 'range', min: '0', max: '1', step: '0.01' })),
   el('button', { id: 'regenerate', textContent: 'New scenario', title: 'new pattern, build order, chords and key; the music morphs into it note by note' }),
   el('nav', { className: 'views' }, el('button', { id: 'view-desk', className: 'active', textContent: 'Desk' }), el('button', { id: 'view-voices', textContent: 'Voices' })),
   el('span', { id: 'status', textContent: 'stopped' }),
@@ -463,6 +464,16 @@ function setVolume(v: number) {
 }
 setVolume(volume);
 $('volume').oninput = () => setVolume(Number(($('volume') as HTMLInputElement).value));
+
+/** Reverb amount for the whole ensemble: 0.5 is each instrument's own level (EnsembleOutput.setReverb). */
+const storedReverb = localStorage.getItem('pulse.reverb');
+function setReverb(v: number) {
+  output.setReverb(v);
+  localStorage.setItem('pulse.reverb', String(output.reverb));
+  ($('reverb') as HTMLInputElement).value = String(output.reverb);
+}
+setReverb(storedReverb !== null && Number.isFinite(Number(storedReverb)) ? Number(storedReverb) : 0.5);
+$('reverb').oninput = () => setReverb(Number(($('reverb') as HTMLInputElement).value));
 
 $('play').onclick = () => (player.playing ? stop() : play().catch(() => {}));
 $('pause').onclick = () => void (player.paused ? resume() : pause().catch(() => {}));

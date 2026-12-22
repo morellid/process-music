@@ -19,7 +19,7 @@ vi.mock('../vendor/resonant-synth/resonant-synth.js', () => ({
     };
   },
 }));
-vi.mock('smplr', () => ({ Scheduler: () => ({ stop: () => {} }), Reverb: () => ({}) }));
+vi.mock('smplr', () => ({ Scheduler: () => ({ stop: () => {} }), Reverb: () => ({ connect: () => {} }) }));
 
 test('a layer routed to a Resonant instrument plays on the synth, with its patch, pedal and a clean stop', async () => {
   const { EnsembleOutput, INSTRUMENTS } = await import('./ensemble-output');

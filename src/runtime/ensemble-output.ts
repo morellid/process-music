@@ -32,7 +32,11 @@ export const fold = (midi: number, [lo, hi]: readonly [number, number]) => {
  */
 export class EnsembleOutput implements Output {
   private scheduler: ReturnType<typeof Scheduler>;
-  private reverb: ReturnType<typeof Reverb>;
+  private room: ReturnType<typeof Reverb>;
+  /** Each sample library's reverb send at amount 0.5, to scale when the amount changes. */
+  private sends: { output: { setEffectMix(name: string, mix: number): void }; base: number }[] = [];
+  /** Reverb amount for the whole ensemble, 0..1: 0.5 keeps each instrument's own level, 0 is dry, 1 doubles it. */
+  reverb = 0.5;
   private loaded = new Map<InstrumentName, Loaded>();
   private sounding = new Map<string, (time?: number) => void>();
   private request = 0;
@@ -45,7 +49,8 @@ export class EnsembleOutput implements Output {
 
   constructor(private context: AudioContext, private destination: AudioNode, routing: Routing) {
     this.scheduler = Scheduler(context, { lookaheadMs: 10_000 });
-    this.reverb = Reverb(context);
+    this.room = Reverb(context);
+    this.room.connect(destination); // smplr plays it to the speakers otherwise, past the volume control
     this.ready = this.route(routing);
   }
 
@@ -77,10 +82,11 @@ export class EnsembleOutput implements Output {
     let loaded: Loaded;
     if ('resonant' in spec) {
       // Synthesised: its own reverb is part of the patch, so no send to the shared one.
-      loaded = resonantInstrument(this.context, trim, { ...spec.resonant, ...this.edits.get(name) });
+      const patch: Record<string, number> = { ...spec.resonant, ...this.edits.get(name) };
+      loaded = resonantInstrument(this.context, trim, { ...patch, reverb_mix: this.scaled(patch.reverb_mix ?? 0) });
     } else if (name === 'marimba') {
       const inst = Sampler(this.context, { ...options, buffers: {} });
-      inst.output.addEffect('reverb', this.reverb, 0.25);
+      this.send(inst.output, 0.25);
       // Reload only after the initial (empty) load has finished: smplr applies loads in the order they finish,
       // so an empty load landing after the preset left the marimba loaded but silent.
       loaded = {
@@ -90,7 +96,7 @@ export class EnsembleOutput implements Output {
       };
     } else {
       const inst = name === 'piano' ? SplendidGrandPiano(this.context, options) : Mallet(this.context, { ...options, instrument: 'Vibraphone - Soft Mallets' });
-      inst.output.addEffect('reverb', this.reverb, name === 'piano' ? 0.15 : 0.25);
+      this.send(inst.output, name === 'piano' ? 0.15 : 0.25);
       loaded = { inst, ready: inst.ready };
     }
     loaded.ready = loaded.ready.catch((error: unknown) => {
@@ -99,6 +105,24 @@ export class EnsembleOutput implements Output {
     });
     this.loaded.set(name, loaded);
     return loaded;
+  }
+
+  private scaled(mix: number) {
+    return Math.min(1, mix * 2 * this.reverb);
+  }
+
+  private send(output: { addEffect(name: string, effect: ReturnType<typeof Reverb>, mix: number): void; setEffectMix(name: string, mix: number): void }, base: number) {
+    output.addEffect('reverb', this.room, this.scaled(base));
+    this.sends.push({ output, base });
+  }
+
+  /** Reverb amount, 0..1, on every instrument: loaded ones now (notes still ringing too), later ones when they load. */
+  setReverb(amount: number) {
+    this.reverb = Math.max(0, Math.min(1, amount));
+    for (const { output, base } of this.sends) output.setEffectMix('reverb', this.scaled(base));
+    for (const [name, { inst }] of this.loaded) {
+      if ('resonant' in INSTRUMENTS[name]) inst.setParam?.('reverb_mix', this.scaled(this.resonantPatch(name).reverb_mix ?? 0));
+    }
   }
 
   play({ midi, velocity, time, duration, layer }: ScheduledNote) {
@@ -129,7 +153,7 @@ export class EnsembleOutput implements Output {
   setResonantParam(name: InstrumentName, id: string, value: number) {
     if (!('resonant' in INSTRUMENTS[name])) return;
     this.edits.set(name, { ...this.edits.get(name), [id]: value });
-    this.loaded.get(name)?.inst.setParam?.(id, value);
+    this.loaded.get(name)?.inst.setParam?.(id, id === 'reverb_mix' ? this.scaled(value) : value);
   }
 
   /** Back to the instrument's preset. */
@@ -143,7 +167,7 @@ export class EnsembleOutput implements Output {
     const defaults = Object.fromEntries(this.loaded.get(name)?.inst.params?.().map((p) => [p.id, p.default]) ?? []);
     for (const id of Object.keys(edited)) {
       const value = preset[id] ?? defaults[id];
-      if (value !== undefined) this.loaded.get(name)?.inst.setParam?.(id, value);
+      if (value !== undefined) this.loaded.get(name)?.inst.setParam?.(id, id === 'reverb_mix' ? this.scaled(value) : value);
     }
   }
 

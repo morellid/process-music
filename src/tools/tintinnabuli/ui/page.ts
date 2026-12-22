@@ -90,6 +90,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 const playButton = el('button', { className: 'studio-transport', textContent: 'Start' });
 const pauseButton = el('button', { textContent: 'Pause', disabled: true });
 const volumeInput = el('input', { type: 'range', min: '0', max: '1', step: '0.01' });
+const reverbInput = el('input', { type: 'range', min: '0', max: '1', step: '0.01' });
 const nextButton = el('button', { textContent: 'Next piece now', title: 'start the next piece at once' });
 const saveMidi = el('button', { textContent: 'Download score MIDI', disabled: true });
 const status = el('span', { id: 'status', textContent: 'stopped' });
@@ -104,7 +105,7 @@ soundsToggle.setAttribute('aria-controls', 'sound-controls');
 const synthLink = el('a', { href: 'https://morellid.github.io/resonant-synth/', textContent: 'Resonant Synth' });
 
 mountStudio(
-  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, saveMidi, ...liveMidi.elements, status),
+  el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), el('label', { className: 'volume' }, 'reverb ', reverbInput), nextButton, saveMidi, ...liveMidi.elements, status),
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
       el('p', { className: 'muted', textContent: 'Each colour is one voice of the canon: the melodic M voice solid, its T voice (notes of the tonic triad) lighter. The form is fixed before the first note.' })),
@@ -372,6 +373,16 @@ function setVolume(v: number) {
 }
 setVolume(volume);
 volumeInput.oninput = () => setVolume(Number(volumeInput.value));
+
+/** Reverb amount for the whole ensemble: 0.5 is each instrument's own level (EnsembleOutput.setReverb). */
+const storedReverb = localStorage.getItem('tintinnabuli.reverb');
+function setReverb(v: number) {
+  output.setReverb(v);
+  localStorage.setItem('tintinnabuli.reverb', String(output.reverb));
+  reverbInput.value = String(output.reverb);
+}
+setReverb(storedReverb !== null && Number.isFinite(Number(storedReverb)) ? Number(storedReverb) : 0.5);
+reverbInput.oninput = () => setReverb(Number(reverbInput.value));
 
 renderNext();
 renderStatus();
