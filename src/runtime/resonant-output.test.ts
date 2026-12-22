@@ -14,6 +14,8 @@ vi.mock('../vendor/resonant-synth/resonant-synth.js', () => ({
       sustain: (down: boolean, time: number) => calls.push(['sustain', down, time]),
       cancelScheduled: () => calls.push(['cancel']),
       allNotesOff: () => calls.push(['stop']),
+      setParam: (id: string, value: number) => calls.push(['set', id, value]),
+      params: [{ id: 'hardness', default: 0.45 }, { id: 'decay', default: 3.5 }],
     };
   },
 }));
@@ -41,4 +43,25 @@ test('a layer routed to a Resonant instrument plays on the synth, with its patch
   expect(duration).toBe(0.5);
   expect(calls[3]).toEqual(['release', 69, 1.5]); // the earlier strike is released where the new one starts
   expect(calls.slice(-2)).toEqual([['cancel'], ['stop']]);
+});
+
+test('instrument controls: a change reaches the loaded synth and later ones; reset returns to the preset', async () => {
+  const { EnsembleOutput, INSTRUMENTS } = await import('./ensemble-output');
+  const fakeNode = { connect: () => {}, gain: { value: 1 } };
+  const context = { createGain: () => ({ ...fakeNode }) } as unknown as AudioContext;
+  const out = new EnsembleOutput(context, fakeNode as unknown as AudioNode, { M1: 'resonant voice' });
+  await out.ready;
+  calls.length = 0;
+  out.setResonantParam('resonant voice', 'hardness', 0.1);
+  expect(calls).toEqual([['set', 'hardness', 0.1]]);
+  expect(out.resonantPatch('resonant voice').hardness).toBe(0.1);
+
+  out.setResonantParam('resonant harp', 'decay', 7); // not loaded yet: kept for when it loads
+  await out.route({ M1: 'resonant voice', T1: 'resonant harp' });
+  expect(calls.at(-1)).toEqual(['create', { ...INSTRUMENTS['resonant harp'].resonant, decay: 7 }]);
+
+  out.resetResonant('resonant voice');
+  expect(calls.at(-1)).toEqual(['set', 'hardness', INSTRUMENTS['resonant voice'].resonant.hardness]);
+  expect(out.resonantPatch('resonant voice')).toEqual(INSTRUMENTS['resonant voice'].resonant);
+  expect((await out.resonantParams()).map((p) => p.id)).toEqual(['hardness', 'decay']);
 });

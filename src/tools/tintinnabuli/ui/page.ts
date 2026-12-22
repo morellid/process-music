@@ -97,13 +97,22 @@ const nowText = el('p', { className: 'now' });
 const canvas = el('canvas');
 const controls = el('div', { id: 'controls' });
 const nextText = el('p', { className: 'muted' });
+const soundsToggle = el('button', { className: 'sounds-toggle', textContent: 'Instrument controls', type: 'button' });
+const soundsPanel = el('div', { id: 'sound-controls', hidden: true });
+soundsToggle.setAttribute('aria-expanded', 'false');
+soundsToggle.setAttribute('aria-controls', 'sound-controls');
+const synthLink = el('a', { href: 'https://morellid.github.io/resonant-synth/', textContent: 'Resonant Synth' });
 
 mountStudio(
   el('header', {}, el('h1', { textContent: 'Tintinnabuli' }), playButton, pauseButton, el('label', { className: 'volume' }, 'volume ', volumeInput), nextButton, saveMidi, ...liveMidi.elements, status),
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
       el('p', { className: 'muted', textContent: 'Each colour is one voice of the canon: the melodic M voice solid, its T voice (notes of the tonic triad) lighter. The form is fixed before the first note.' })),
-    el('section', {}, el('h2', { textContent: 'Next piece' }), controls, nextText),
+    el('section', {}, el('h2', { textContent: 'Next piece' }), controls, nextText,
+      el('div', { className: 'sounds' }, el('h2', { textContent: 'Sounds' }),
+        el('p', { className: 'muted' }, 'Most pieces play on ', synthLink,
+          ', an original struck instrument synthesised in this page. The piano, marimba and vibraphone are sampled.'),
+        soundsToggle, soundsPanel)),
   ),
 );
 
@@ -153,6 +162,105 @@ function renderNext() {
   nextText.textContent = `next: ${describe(next, composition.length)}`;
   output.preload(routingFor(composition)).catch(() => {}); // in time for the switch; a failure falls back to piano then
 }
+
+// ---- Sounds: Resonant Synth parameters, per instrument, hidden until asked for ----
+// Unlike the next-piece controls these change the sound at once, the playing piece included: they are the
+// instrument's knobs, not the composition's. Changes are kept in this browser.
+
+const RESONANT = (Object.keys(INSTRUMENTS) as InstrumentName[]).filter((name) => 'resonant' in INSTRUMENTS[name]);
+const SOUNDS_KEY = 'tintinnabuli.sounds';
+type Edits = Partial<Record<InstrumentName, Record<string, number>>>;
+function storedEdits(): Edits {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SOUNDS_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' ? (parsed as Edits) : {};
+  } catch {
+    return {};
+  }
+}
+const edits = storedEdits();
+for (const name of RESONANT) for (const [id, value] of Object.entries(edits[name] ?? {})) if (Number.isFinite(value)) output.setResonantParam(name, id, value);
+const saveEdits = () => localStorage.setItem(SOUNDS_KEY, JSON.stringify(edits));
+
+let soundName: InstrumentName = 'resonant piano';
+let built = false;
+const soundSelect = el('select');
+const sliders = el('div', { className: 'sliders' });
+const resetSound = el('button', { textContent: 'Reset to preset', type: 'button' });
+
+function playingNow(): Set<InstrumentName> {
+  return new Set(Object.values(routingFor(player.piece.composition)));
+}
+function fillSoundSelect() {
+  const now = playingNow();
+  soundSelect.replaceChildren(...RESONANT.map((name) =>
+    el('option', { value: name, textContent: now.has(name) ? `${name} (in this piece)` : name })));
+  soundSelect.value = soundName;
+}
+
+async function buildSounds() {
+  if (built) return;
+  built = true;
+  soundsPanel.append(el('p', { className: 'muted', textContent: 'loading Resonant Synth...' }));
+  let params;
+  try {
+    params = await output.resonantParams();
+  } catch (error) {
+    built = false;
+    soundsPanel.replaceChildren(el('p', { className: 'muted', textContent: `could not load Resonant Synth (${String(error)})` }));
+    return;
+  }
+  const rows = params.map((spec) => {
+    // A log parameter (times) moves evenly in ratio, so short and long values both get room on the slider.
+    const toSlider = (v: number) => (spec.log ? Math.log(v / spec.min) / Math.log(spec.max / spec.min) : (v - spec.min) / (spec.max - spec.min)) * 1000;
+    const fromSlider = (x: number) => (spec.log ? spec.min * (spec.max / spec.min) ** (x / 1000) : spec.min + ((spec.max - spec.min) * x) / 1000);
+    const input = el('input', { type: 'range', min: '0', max: '1000', step: '1' });
+    const out = el('output');
+    const show = (v: number) => { out.textContent = `${v.toFixed(spec.max - spec.min > 10 ? 1 : 2)}${spec.unit ? ` ${spec.unit}` : ''}`; };
+    input.oninput = () => {
+      const v = Number(fromSlider(Number(input.value)).toPrecision(3));
+      output.setResonantParam(soundName, spec.id, v);
+      edits[soundName] = { ...edits[soundName], [spec.id]: v };
+      saveEdits();
+      show(v);
+    };
+    const sync = () => {
+      const v = output.resonantPatch(soundName)[spec.id] ?? spec.default;
+      input.value = String(Math.round(toSlider(v)));
+      show(v);
+    };
+    return { node: el('label', {}, spec.name, input, out), sync };
+  });
+  const syncAll = () => { fillSoundSelect(); for (const r of rows) r.sync(); };
+  soundSelect.onchange = () => { soundName = soundSelect.value as InstrumentName; syncAll(); };
+  resetSound.onclick = () => {
+    output.resetResonant(soundName);
+    delete edits[soundName];
+    saveEdits();
+    syncAll();
+  };
+  sliders.replaceChildren(...rows.map((r) => r.node));
+  soundsPanel.replaceChildren(
+    el('label', {}, 'instrument', soundSelect),
+    sliders,
+    el('div', { className: 'buttons' }, resetSound),
+    el('p', { className: 'muted', textContent: 'Changes are heard at once, in the piece playing too, and kept in this browser.' }),
+  );
+  syncAll();
+  soundsRefresh = syncAll;
+}
+let soundsRefresh = () => {};
+
+soundsToggle.onclick = () => {
+  const open = soundsPanel.hidden;
+  soundsPanel.hidden = !open;
+  soundsToggle.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  const now = [...playingNow()].find((name) => RESONANT.includes(name));
+  if (now) soundName = now;
+  if (built) soundsRefresh();
+  else void buildSounds();
+};
 
 // ---- Now playing: description and the whole score with a moving playhead ----
 

@@ -2,7 +2,8 @@ import { Mallet, Reverb, Sampler, Scheduler, SplendidGrandPiano } from 'smplr';
 import type { Output, ScheduledNote } from './types';
 import { vcslPreset } from './vcsl-crossfade';
 import { INSTRUMENTS, type InstrumentName, type Routing } from './routing';
-import { resonantInstrument } from './resonant-output';
+import { resonantInstrument, type ResonantInstrument } from './resonant-output';
+import type { ParamSpec } from '../vendor/resonant-synth/resonant-synth.js';
 
 export { ENSEMBLE, INSTRUMENTS, SAMPLED, SOLO_PIANO, type InstrumentName, type Routing } from './routing';
 
@@ -11,6 +12,8 @@ type Instrument = {
   start(options: { note: number; velocity: number; time: number; duration?: number; ampRelease?: number }): (time?: number) => void;
   stop(): void;
   pedal?(down: boolean, time: number): void;
+  setParam?: ResonantInstrument['setParam'];
+  params?: ResonantInstrument['params'];
 };
 type Loaded = { inst: Instrument; ready: Promise<unknown> };
 
@@ -33,6 +36,8 @@ export class EnsembleOutput implements Output {
   private loaded = new Map<InstrumentName, Loaded>();
   private sounding = new Map<string, (time?: number) => void>();
   private request = 0;
+  /** Parameter changes to the Resonant patches, by instrument: applied to a loaded synth at once, to a later one when it loads. */
+  private edits = new Map<InstrumentName, Record<string, number>>();
   routing: Routing = {};
   /** Optional observer of the resolved note and its sampler voice/retrigger time. */
   onScheduledNote?: (note: ScheduledNote, voice: string, retriggerTime: number) => void;
@@ -72,7 +77,7 @@ export class EnsembleOutput implements Output {
     let loaded: Loaded;
     if ('resonant' in spec) {
       // Synthesised: its own reverb is part of the patch, so no send to the shared one.
-      loaded = resonantInstrument(this.context, trim, spec.resonant);
+      loaded = resonantInstrument(this.context, trim, { ...spec.resonant, ...this.edits.get(name) });
     } else if (name === 'marimba') {
       const inst = Sampler(this.context, { ...options, buffers: {} });
       inst.output.addEffect('reverb', this.reverb, 0.25);
@@ -112,6 +117,42 @@ export class EnsembleOutput implements Output {
     });
     this.sounding.set(key, stop);
     this.onScheduledNote?.({ midi: note, velocity: performedVelocity, time: performedTime, duration, layer }, key, time);
+  }
+
+  /** A Resonant instrument's patch as it now plays: its preset with any changes made here. */
+  resonantPatch(name: InstrumentName): Record<string, number> {
+    const spec = INSTRUMENTS[name];
+    return 'resonant' in spec ? { ...spec.resonant, ...this.edits.get(name) } : {};
+  }
+
+  /** Change one parameter of a Resonant instrument, on what it plays from now on and on what is still ringing. */
+  setResonantParam(name: InstrumentName, id: string, value: number) {
+    if (!('resonant' in INSTRUMENTS[name])) return;
+    this.edits.set(name, { ...this.edits.get(name), [id]: value });
+    this.loaded.get(name)?.inst.setParam?.(id, value);
+  }
+
+  /** Back to the instrument's preset. */
+  resetResonant(name: InstrumentName) {
+    const spec = INSTRUMENTS[name];
+    if (!('resonant' in spec)) return;
+    const edited = this.edits.get(name) ?? {};
+    this.edits.delete(name);
+    const preset: Record<string, number> = spec.resonant;
+    // Ids the preset leaves out go back to the synth's own default.
+    const defaults = Object.fromEntries(this.loaded.get(name)?.inst.params?.().map((p) => [p.id, p.default]) ?? []);
+    for (const id of Object.keys(edited)) {
+      const value = preset[id] ?? defaults[id];
+      if (value !== undefined) this.loaded.get(name)?.inst.setParam?.(id, value);
+    }
+  }
+
+  /** Resonant Synth's parameter table (loads a Resonant instrument if none is). */
+  async resonantParams(): Promise<ParamSpec[]> {
+    const name: InstrumentName = [...this.loaded.keys()].find((n) => 'resonant' in INSTRUMENTS[n]) ?? 'resonant piano';
+    const loaded = this.instrument(name);
+    await loaded.ready;
+    return loaded.inst.params?.() ?? [];
   }
 
   /** Sustain pedal on every loaded instrument that has one (the sample libraries have none). */
