@@ -4,6 +4,7 @@ import { INSTRUMENTS, RESONANT_FAMILIES, type InstrumentName, type Routing } fro
 import { fromIndex, LETTERS, midi, type KeySig } from '../../runtime/theory';
 import type { NoteEvent } from '../../runtime/types';
 import { CANONS, MODE_CYCLES, PROCESSES, T_VOICES, type Mode, type Process, type Spec, type TVoice } from './model';
+import { bellName, shapeName } from './shapes';
 
 export function phraseLengths({ kind, n }: Process): number[] {
   const up = Array.from({ length: n }, (_, i) => i + 1);
@@ -181,17 +182,13 @@ export function tonicName(spec: Spec): string {
   return `${LETTERS[step.letter]}${accidental > 0 ? '#' : accidental < 0 ? 'b' : ''} ${spec.minor ? 'minor' : 'major'}`;
 }
 
-const ORDINAL = { 1: '1st', 2: '2nd' } as const;
-
+/** The piece in the words of the cards that choose it. */
 export function describe(spec: Spec, length: number): string {
   const seconds = Math.round((length * 60) / spec.unitsPerMinute);
-  const { kind, n } = spec.process;
-  const process = kind === 'fixed' ? `${n} phrases of ${n}` : `${kind} ${kind === 'subtractive' ? `${n}..1` : kind === 'arch' ? `1..${n}..1` : `1..${n}`}`;
   return [
     tonicName(spec),
-    process,
-    `mode ${spec.modes.join(', ')}`,
-    `T ${spec.t.side} ${ORDINAL[spec.t.position]}`,
+    `${shapeName({ kind: spec.process.kind, modes: spec.modes })}, phrases up to ${spec.process.n}`,
+    `bell ${spec.t.side === 'alternating' ? `${spec.t.position === 2 ? 'far ' : ''}on both sides` : bellName(spec.t)}`,
     spec.speeds.length > 1 ? `canon ${spec.speeds.join(':')}` : 'one voice',
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
   ].join(' / ');

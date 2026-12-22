@@ -235,6 +235,15 @@ Davide: the idea is to fuse Pärt's compositional language with C418's sound lan
 - **Not checked yet:** level against the sampled piano by ear, whether the six patches are distinct enough by ear, CPU on phones, Safari.
 - **UI:** the whole piece as a score with a playhead (form is fixed, so it can be shown in full); controls edit only the next piece.
 
+## D6c - The next piece is chosen on cards (2026-12-22)
+
+Davide: the options were a form, "like a 90s web site"; they should be readable at a glance, as pictures of the outcome. From several concepts he chose cards, in the version where the phrase process and the M modes are **one choice**: "which way" and "how long" are heard together, and two rows of similar thumbnails looked redundant.
+
+- **Ten named shapes** (`shapes.ts`) cover the common combinations; the other 26 of the 36 are behind "26 more shapes", so the model is unchanged and a random piece may still use any. The ten were picked from the drawings, not by ear: to be reviewed by listening.
+- **Cards are drawn by the composing rules** (`ui/cards.ts` calls `mPhrase`, `phraseLengths`, `tNote`), so a picture cannot disagree with the music. Sound cards are envelopes sketched from each patch's decay and hardness, not measured audio.
+- **The next piece's score** is above the cards, stays in view while scrolling, and is redrawn by every choice.
+- The names are shared with Tintinnabuli Arp.
+
 ## D7 - Strudel: no (recommended)
 
 Research and headless test (2026-11-06, `@strudel/core` 1.2.6): its pattern model fits cyclic music. But for solo-piano pulse music, build-up, fixed-beat canons and chord cycles are simple array operations in a stepper, while Strudel brings AGPL-3.0, an explicit anti-LLM project policy (Oct 2026), loose releases (npm last released Jan 2026; output API changed on unreleased `main`, PR 2138; the published package doesn't import in plain Node), no TypeScript types and opaque patterns that UIs can't inspect. A slew-limited stepper with persistent process state (D5) is also something Strudel's stateless patterns don't model. Would change the call only if we want a live-coding text UI.

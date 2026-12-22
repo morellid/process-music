@@ -10,9 +10,11 @@ import { createRoomControl } from '../../../runtime/reverb';
 import { ScheduledGates } from '../../../runtime/scheduled-gates';
 import { compose, describe, randomSpec, routingFor, tonicName, type Composition } from '../compose';
 import { CYCLE, elapsed, finished, initialState, step, type Piece, type TintiState } from '../engine';
-import { CANONS, MODE_CYCLES, PROCESSES, T_VOICES, type Spec } from '../model';
+import { CANONS, T_VOICES, type Spec } from '../model';
+import { bellName, MORE_SHAPES, sameShape, SHAPES, type Shape } from '../shapes';
 import { SCORE_VOICES, scoreMidi } from '../midi';
-import { drawScore } from './score';
+import { bellCard, breathPicture, canonCard, lengthPicture, pedalPicture, shapeCard, soundCard } from './cards';
+import { drawScore, VOICE_COLOURS } from './score';
 
 import.meta.hot?.on('vite:beforeUpdate', () => location.reload());
 
@@ -96,8 +98,10 @@ const saveMidi = el('button', { textContent: 'Download score MIDI', disabled: tr
 const status = el('span', { id: 'status', textContent: 'stopped' });
 const nowText = el('p', { className: 'now' });
 const canvas = el('canvas');
+const nextCanvas = el('canvas');
 const controls = el('div', { id: 'controls' });
-const nextText = el('p', { className: 'muted' });
+const nextText = el('p', { className: 'now' });
+const nextActions = el('div', { className: 'next-actions' });
 const soundsToggle = el('button', { className: 'sounds-toggle', textContent: 'Instrument controls', type: 'button' });
 const soundsPanel = el('div', { id: 'sound-controls', hidden: true });
 soundsToggle.setAttribute('aria-expanded', 'false');
@@ -109,7 +113,8 @@ mountStudio(
   el('main', {},
     el('section', {}, el('h2', { textContent: 'Now playing' }), nowText, el('div', { className: 'score' }, canvas),
       el('p', { className: 'muted', textContent: 'Each colour is one voice of the canon: the melodic M voice solid, its T voice (notes of the tonic triad) lighter. The form is fixed before the first note.' })),
-    el('section', {}, el('h2', { textContent: 'Next piece' }), controls, nextText,
+    el('section', {}, el('div', { className: 'next-heading' }, el('h2', { textContent: 'Next piece' }), nextActions),
+      el('div', { className: 'next-preview' }, nextText, el('div', { className: 'score' }, nextCanvas)), controls,
       el('div', { className: 'sounds' }, el('h2', { textContent: 'Sounds' }),
         el('p', { className: 'muted' }, 'Most pieces play on ', synthLink,
           ', an original struck instrument synthesised in this page. The piano, marimba and vibraphone are sampled.'),
@@ -119,48 +124,144 @@ mountStudio(
 
 // ---- Next-piece controls: they edit `next`, never the piece that is playing ----
 
-const label = (text: string, input: HTMLElement) => el('label', {}, text, input);
-function select<V>(text: string, options: [V, string][], get: () => V, set: (v: V) => void) {
-  const s = el('select');
-  options.forEach(([, name]) => s.append(el('option', { textContent: name })));
-  s.onchange = () => { set(options[s.selectedIndex]![0]); renderNext(); };
-  return { node: label(text, s), sync: () => { s.selectedIndex = options.findIndex(([v]) => JSON.stringify(v) === JSON.stringify(get())); } };
+type Field = { node: HTMLElement; sync: () => void };
+const change = (part: Partial<Spec>) => { next = { ...next, ...part }; renderNext(); };
+const group = (title: string, className: string, ...children: HTMLElement[]) => {
+  const node = el('div', { className: `group ${className}` }, el('h3', { textContent: title }), ...children);
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', title);
+  return node;
+};
+
+/** A button that shows its outcome. The picture is our own SVG markup, never anything from outside. */
+function card(picture: string, name: string, pick: () => void, chosen: () => boolean): Field {
+  const node = el('button', { type: 'button', className: 'card', onclick: pick });
+  const drawing = el('span', { className: 'picture' });
+  drawing.innerHTML = picture;
+  node.append(drawing, el('span', { textContent: name }));
+  return { node, sync: () => node.setAttribute('aria-pressed', String(chosen())) };
 }
-function range(text: string, min: number, max: number, get: () => number, set: (v: number) => void, show = (v: number) => String(v)) {
-  const input = el('input', { type: 'range', min: String(min), max: String(max), step: '1' });
-  const out = el('output');
-  input.oninput = () => { set(Number(input.value)); renderNext(); };
-  return { node: el('label', {}, text, input, out), sync: () => { input.value = String(get()); out.textContent = show(get()); } };
+function cards<V>(title: string, className: string, options: V[], picture: (v: V) => string, name: (v: V) => string, chosen: (v: V) => boolean, pick: (v: V) => void): Field {
+  const all = options.map((v) => card(picture(v), name(v), () => pick(v), () => chosen(v)));
+  return { node: group(title, className, el('div', { className: 'cards' }, ...all.map((c) => c.node))), sync: () => all.forEach((c) => c.sync()) };
 }
 
-const keys: [{ key: number; minor: boolean }, string][] = Array.from({ length: 9 }, (_, i) => i - 4).flatMap((key) =>
-  [true, false].map((minor): [{ key: number; minor: boolean }, string] => [{ key, minor }, tonicName({ ...next, key, minor })]));
-const instruments = Object.keys(INSTRUMENTS).map((name): [InstrumentName, string] => [name as InstrumentName, name]);
-const ordinal = (p: number) => (p === 1 ? '1st' : '2nd');
+const isShape = (shape: Shape) => sameShape(shape, { kind: next.process.kind, modes: next.modes });
+const pickShape = ({ kind, modes }: Shape) => change({ process: { ...next.process, kind }, modes });
+const shapes = cards('Shape of the melody', 'shapes', SHAPES, shapeCard, (s) => s.name, isShape, pickShape);
+const moreShapes = MORE_SHAPES.map((s) => ({ shape: s, field: card(shapeCard(s), s.name, () => pickShape(s), () => isShape(s)) }));
+const moreList = el('div', { className: 'cards', id: 'more-shapes' }, ...moreShapes.map((m) => m.field.node));
+const moreToggle = el('button', { type: 'button', className: 'more-toggle' });
+moreToggle.setAttribute('aria-controls', moreList.id);
+let moreOpen = false;
+moreToggle.onclick = () => { moreOpen = !moreOpen; syncMore(); };
+/** Closed, the list still shows the shape in use when it is not one of the ten (a random piece may bring one). */
+function syncMore() {
+  for (const { shape, field } of moreShapes) { field.sync(); field.node.hidden = !moreOpen && !isShape(shape); }
+  moreToggle.textContent = moreOpen ? 'Fewer shapes' : `${MORE_SHAPES.length} more shapes`;
+  moreToggle.setAttribute('aria-expanded', String(moreOpen));
+}
+shapes.node.append(moreList, moreToggle);
 
-const fields = [
-  select('key', keys, () => ({ key: next.key, minor: next.minor }), (v) => { next = { ...next, ...v }; }),
-  select('process', PROCESSES.map((k) => [k, k]), () => next.process.kind, (kind) => { next = { ...next, process: { ...next.process, kind } }; }),
-  range('phrases up to', 2, 10, () => next.process.n, (n) => { next = { ...next, process: { ...next.process, n } }; }),
-  select('M modes', MODE_CYCLES.map((m) => [m, m.join(', ')]), () => next.modes, (modes) => { next = { ...next, modes }; }),
-  select('T voice', T_VOICES.map((t) => [t, `${t.side} ${ordinal(t.position)}`]), () => next.t, (t) => { next = { ...next, t }; }),
-  select('canon', CANONS.map((c) => [c, c.length > 1 ? c.join(':') : 'one voice']), () => next.speeds, (speeds) => { next = { ...next, speeds }; }),
-  range('breath', 1, 3, () => next.breath, (breath) => { next = { ...next, breath }; }, (v) => `${v} unit${v > 1 ? 's' : ''}`),
-  range('tempo', 40, 120, () => next.unitsPerMinute, (unitsPerMinute) => { next = { ...next, unitsPerMinute }; }, (v) => `${v}/min`),
-  select('M on', instruments, () => next.instruments.m, (m) => { next = { ...next, instruments: { ...next.instruments, m } }; }),
-  select('T on', instruments, () => next.instruments.t, (t) => { next = { ...next, instruments: { ...next.instruments, t } }; }),
-  select('pedal', [[true, 'through the piece'], [false, 'off']], () => next.pedal, (pedal) => { next = { ...next, pedal }; }),
+const bells = cards('Where the bell answers', 'bells', [1, 2].flatMap((p) => T_VOICES.filter((t) => t.position === p)), bellCard, bellName,
+  (t) => t.side === next.t.side && t.position === next.t.position, (t) => change({ t }));
+const canons = cards('Voices in canon, and how slow', 'canons', CANONS, canonCard, (c) => (c.length > 1 ? c.join(' : ') : 'alone'),
+  (c) => c.join() === next.speeds.join(), (speeds) => change({ speeds }));
+
+// The key: every tonic within four sharps or flats, on a keyboard; the notes of the scale are marked.
+const KEYS = Array.from({ length: 9 }, (_, i) => i - 4);
+const pitchClass = (note: number) => ((note % 12) + 12) % 12;
+const tonicOf = (key: number, minor: boolean) => pitchClass(7 * key + (minor ? 9 : 0));
+const BLACK = [1, 3, 6, 8, 10];
+function keyboard(): Field {
+  const keys = Array.from({ length: 12 }, (_, pc) => {
+    const node = el('button', { type: 'button', className: BLACK.includes(pc) ? 'black' : 'white', onclick: () => {
+      const key = KEYS.find((k) => tonicOf(k, next.minor) === pc);
+      if (key !== undefined) change({ key });
+    } }, el('i'));
+    return { pc, node };
+  });
+  const modes = [true, false].map((minor) => {
+    const node = el('button', { type: 'button', textContent: minor ? 'minor' : 'major', onclick: () => {
+      // The same tonic if that key exists here, otherwise the relative: same notes, other home.
+      const same = KEYS.find((k) => tonicOf(k, minor) === tonicOf(next.key, next.minor));
+      change({ minor, key: same ?? next.key });
+    } });
+    return { minor, node };
+  });
+  return {
+    node: group('Key', 'key', el('div', { className: 'keyboard' }, ...keys.map((k) => k.node)), el('div', { className: 'pair' }, ...modes.map((m) => m.node))),
+    sync: () => {
+      const home = tonicOf(next.key, next.minor);
+      const scale = (next.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map((s) => pitchClass(home + s));
+      for (const { pc, node } of keys) {
+        const key = KEYS.find((k) => tonicOf(k, next.minor) === pc), place = scale.indexOf(pc);
+        node.disabled = key === undefined;
+        node.setAttribute('aria-label', key === undefined ? 'not available' : tonicName({ ...next, key }));
+        node.setAttribute('aria-pressed', String(pc === home));
+        node.dataset.note = place < 0 ? '' : place === 0 ? 'home' : place === 2 || place === 4 ? 'chord' : 'scale';
+      }
+      for (const m of modes) m.node.setAttribute('aria-pressed', String(m.minor === next.minor));
+    },
+  };
+}
+
+function stepper(title: string, min: number, max: number, get: () => number, set: (v: number) => void, picture: (v: number) => string, show: (v: number) => string): Field {
+  const less = el('button', { type: 'button', textContent: '\u2212', onclick: () => set(get() - 1) });
+  const more = el('button', { type: 'button', textContent: '+', onclick: () => set(get() + 1) });
+  less.setAttribute('aria-label', `${title}: less`);
+  more.setAttribute('aria-label', `${title}: more`);
+  const drawing = el('span', { className: 'picture' }), value = el('output');
+  return {
+    node: group(title, 'stepper', el('div', { className: 'step-row' }, less, drawing, more), value),
+    sync: () => { drawing.innerHTML = picture(get()); value.textContent = show(get()); less.disabled = get() <= min; more.disabled = get() >= max; },
+  };
+}
+function tempo(): Field {
+  const input = el('input', { type: 'range', min: '40', max: '120', step: '1' });
+  input.setAttribute('aria-label', 'tempo, notes per minute');
+  input.oninput = () => change({ unitsPerMinute: Number(input.value) });
+  return {
+    node: group('Tempo', 'tempo', input, el('div', { className: 'ends' }, el('span', { textContent: 'slower' }), el('span', { textContent: 'faster' }))),
+    sync: () => { input.value = String(next.unitsPerMinute); },
+  };
+}
+
+const instruments = Object.keys(INSTRUMENTS) as InstrumentName[];
+const sounds = (title: string, voice: 'm' | 't', colour: string) => cards(title, 'sound', [...instruments].sort((a, b) => Number(b.startsWith('resonant')) - Number(a.startsWith('resonant'))),
+  (name) => soundCard(name, colour), (name) => name.replace('resonant ', '') + (name === 'piano' ? ' (sampled)' : ''),
+  (name) => next.instruments[voice] === name, (name) => change({ instruments: { ...next.instruments, [voice]: name } }));
+const pedal: Field = (() => {
+  const node = el('button', { type: 'button', className: 'card', onclick: () => change({ pedal: !next.pedal }) });
+  const drawing = el('span', { className: 'picture' }), name = el('span');
+  node.append(drawing, name);
+  return { node: group('Pedal', 'pedal', node), sync: () => { drawing.innerHTML = pedalPicture(next.pedal); name.textContent = next.pedal ? 'held' : 'off'; node.setAttribute('aria-pressed', String(next.pedal)); } };
+})();
+
+const fields: Field[] = [
+  shapes, { node: moreList, sync: syncMore }, bells, canons,
+  keyboard(),
+  stepper('Longest phrase', 2, 10, () => next.process.n, (n) => change({ process: { ...next.process, n } }), lengthPicture, (v) => `${v} notes`),
+  stepper('Breath', 1, 3, () => next.breath, (breath) => change({ breath }), breathPicture, (v) => (v > 1 ? `${v} rests` : '1 rest')),
+  tempo(), pedal,
+  sounds('Melody sound', 'm', VOICE_COLOURS[0]!), sounds('Bell sound', 't', '#4a7f99'),
 ];
-const keepBox = el('input', { type: 'checkbox' });
-keepBox.onchange = () => { keep = keepBox.checked; };
-const shuffle = el('button', { textContent: 'Shuffle', title: 'a new random next piece' });
-shuffle.onclick = () => { next = randomSpec(seed()); renderNext(); };
-controls.append(...fields.map((f) => f.node), el('label', { className: 'keep' }, keepBox, 'keep these settings for every piece'), el('div', { className: 'buttons' }, shuffle));
+const [, , , , key, longest, breath, speed, held, melody, bell] = fields.map((f) => f.node);
+controls.append(shapes.node, el('div', { className: 'row' }, bells.node, canons.node), el('div', { className: 'row settings' }, key!, longest!, breath!, speed!, held!), el('div', { className: 'row' }, melody!, bell!));
 
+const keepButton = el('button', { type: 'button', textContent: 'Keep for every piece', title: 'use these choices for every following piece, instead of a new random one' });
+keepButton.setAttribute('aria-pressed', 'false');
+keepButton.onclick = () => { keep = !keep; keepButton.setAttribute('aria-pressed', String(keep)); };
+const surprise = el('button', { type: 'button', textContent: 'Surprise me', title: 'a new random next piece' });
+surprise.onclick = () => { next = randomSpec(seed()); renderNext(); };
+nextActions.append(keepButton, surprise);
+
+let nextDrawn: { composition: Composition; width: number } | undefined;
+let nextComposition = compose(next);
 function renderNext() {
   for (const f of fields) f.sync();
-  const composition = compose(next);
-  nextText.textContent = `next: ${describe(next, composition.length)}`;
+  const composition = nextComposition = compose(next);
+  nextText.textContent = describe(next, composition.length);
   output.preload(routingFor(composition)).catch(() => {}); // in time for the switch; a failure falls back to piano then
 }
 
@@ -284,10 +385,15 @@ let drawn: { composition?: Composition; position: number; width: number } = { po
 function frame() {
   const p = position(), width = canvas.parentElement!.clientWidth;
   if (width > 0 && (drawn.composition !== shown || Math.abs(drawn.position - p) > 0.05 || drawn.width !== width)) {
-    drawScore(canvas, shown, p);
+    drawScore(canvas, shown, p, 150);
     nowText.textContent = describe(shown.spec, shown.length);
     drawn = { composition: shown, position: p, width };
     saveMidi.disabled = false;
+  }
+  const nextWidth = nextCanvas.parentElement!.clientWidth;
+  if (nextWidth > 0 && (nextDrawn?.composition !== nextComposition || nextDrawn.width !== nextWidth)) {
+    drawScore(nextCanvas, nextComposition, undefined, 130);
+    nextDrawn = { composition: nextComposition, width: nextWidth };
   }
   requestAnimationFrame(frame);
 }
@@ -359,8 +465,9 @@ nextButton.onclick = async () => {
   await output.route(routingFor(piece.composition)).catch(() => {});
   player.edit(piece, 'ui');
   rewind();
-  if (playing) await start();
-  else renderStatus();
+  if (playing) return start();
+  shown = piece.composition; // stopped: no cycle will announce it
+  renderStatus();
 };
 
 const stored = localStorage.getItem('tintinnabuli.volume');
