@@ -109,7 +109,7 @@ body.theme-pulse, body.theme-tintinnabuli {
 .diagram-solid { fill: currentColor; }
 .intro-figure figcaption { margin-top: 0.45rem; color: var(--muted); font-size: 0.8rem; }
 .intro-guide { border-top: 1px solid var(--line); padding-top: 1.15rem; }
-.intro-guide h2 {
+.intro-guide h2, .intro-author h2 {
   margin: 0 0 0.95rem;
   color: var(--studio-accent);
   font: 0.75rem/1.4 var(--mono);
@@ -141,6 +141,11 @@ body.theme-pulse, body.theme-tintinnabuli {
 }
 .intro-guide strong { font: 400 1.15rem/1.3 var(--serif); }
 .intro-guide li p { margin: 0.45rem 0 0; color: var(--muted); font-size: 0.86rem; }
+
+.intro-author { margin-top: 2rem; padding-top: 1.15rem; border-top: 1px solid var(--line); }
+.intro-author p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.1rem; margin: 0 0 0.6rem; font-size: 0.92rem; }
+.intro-author strong { font: 400 1.5rem/1.3 var(--serif); }
+.intro-author a { color: var(--studio-accent); text-underline-offset: 0.25em; }
 
 .studio { max-width: 92rem; margin-inline: auto; }
 .studio .studio-header {
