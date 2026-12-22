@@ -16,17 +16,66 @@ button:hover { background: var(--ink); color: var(--bg); }
 button:disabled { opacity: 0.35; cursor: default; }
 button:disabled:hover { background: none; color: var(--ink); }
 .volume { font-size: 12px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
-.studio main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.45fr); }
-@media (max-width: 850px) { .studio main { grid-template-columns: minmax(0, 1fr); } }
+.studio main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .now { font-size: 15px; margin: 0 0 10px; }
 .score { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
 .score canvas { display: block; }
 .muted { color: var(--muted); font-size: 12px; }
-#controls label { display: grid; grid-template-columns: minmax(5rem, 0.8fr) minmax(0, 1fr) minmax(3.2rem, auto); align-items: center; gap: 8px; margin: 10px 0; font-size: 13px; }
-#controls select { font: inherit; grid-column: span 2; }
-#controls output { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-#controls .keep { display: flex; gap: 6px; font-size: 12px; color: var(--muted); }
-#controls .buttons button { padding: 4px 10px; font-size: 12px; }
+
+/* The next piece: its score on top, redrawn by every choice, then the cards. */
+.next-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.next-heading h2 { margin: 0; }
+.next-actions, .pair { display: flex; gap: 6px; }
+.next-preview { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 8px 0; }
+.next-preview .now { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+#controls { display: grid; gap: 18px; margin-top: 10px; }
+.group { min-width: 0; }
+.group h3 { font: 400 18px/1.2 var(--serif); margin: 0 0 8px; }
+.group output { display: block; text-align: center; color: var(--muted); font-size: 12px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+.row.settings { grid-template-columns: minmax(13rem, 1.5fr) repeat(4, minmax(8.5rem, 1fr)); align-items: start; padding-block: 16px; border-block: 1px solid var(--line); }
+.cards { display: grid; gap: 8px; }
+.shapes .cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.shapes #more-shapes { margin-top: 8px; }
+.bells .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.canons .cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sound .cards { grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); }
+.studio .card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-width: 0; padding: 9px 6px 7px; background: none; font-size: 13px; line-height: 1.2; }
+.studio .card .picture, .stepper .picture { display: block; width: 100%; }
+.picture svg { display: block; width: 100%; max-height: 62px; }
+.studio #controls button[aria-pressed='true'], .studio .next-actions button[aria-pressed='true'] { border-color: var(--studio-accent); box-shadow: inset 0 0 0 1px var(--studio-accent); background: white; font-weight: 600; }
+.studio .more-toggle { margin-top: 8px; min-height: 44px; }
+.studio .pair button, .studio .next-actions button { min-height: 44px; }
+.pair { margin-top: 6px; }
+.step-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.studio .step-row button { min-height: 44px; padding: 0; font-size: 20px; border: 0; background: none; }
+.tempo input { width: 100%; height: 44px; margin: 0; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.pedal .card { max-width: 9rem; }
+
+.keyboard { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 84px; max-width: 20rem; }
+.studio .keyboard button { grid-row: 1; min-height: 0; padding: 0 0 8px; display: flex; align-items: flex-end; justify-content: center; border-color: #8d877b; border-radius: 0 0 4px 4px; background: white; }
+.studio #controls .keyboard .black { position: absolute; top: 0; width: 9.4%; height: 58%; z-index: 1; padding-bottom: 5px; background: #3a3733; }
+.studio #controls .keyboard button:disabled { opacity: 1; cursor: default; }
+.studio #controls .keyboard .white:disabled { background: #e9e5db; }
+.studio #controls .keyboard .black:disabled { background: #a19b90; }
+.keyboard .black:nth-child(2) { left: 9.6%; } .keyboard .black:nth-child(4) { left: 23.9%; } .keyboard .black:nth-child(7) { left: 52.4%; }
+.keyboard .black:nth-child(9) { left: 66.7%; } .keyboard .black:nth-child(11) { left: 81%; }
+.keyboard i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.keyboard .black i { background: white; }
+.keyboard [data-note=''] i { visibility: hidden; }
+.keyboard :is([data-note='home'], [data-note='chord']) i { width: 12px; height: 12px; background: var(--studio-accent); }
+.keyboard .black:is([data-note='home'], [data-note='chord']) i { background: #a9d3c4; }
+
+@media (max-width: 1000px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row.settings { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .key { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .shapes .cards, .bells .cards, .canons .cards, .sound .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .studio .card { font-size: 12px; }
+}
 
 .sounds { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
 .sounds a { color: inherit; }
